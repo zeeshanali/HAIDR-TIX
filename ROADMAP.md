@@ -67,7 +67,7 @@ implicit. **OI** = open item.
 | OI-12 | Production custody and rotation of the release-signing key (KMS or HSM). | Owner | Open |
 | OI-13 | Further sources not yet surveyed in depth: national CERT advisories, public TAXII feeds (e.g. CISA AIS requires enrolment), other maintained detection repositories, and the Azure-Sentinel GitHub repository (MIT) for hunting-query references. | Phase 1+ | Open |
 | OI-14 | The FBI PSA cited by ThreatDefence ("I-120526-PSA") has not been checked against the original. | Analyst | Open |
-| OI-15 | GitHub private vulnerability reporting is off (GitHub's default). SECURITY.md and CODE_OF_CONDUCT.md rely on it. | Owner | Open |
+| OI-15 | GitHub private vulnerability reporting was off (GitHub's default). SECURITY.md and CODE_OF_CONDUCT.md rely on it. Enabled 2026-12-22. | Owner | Done |
 | OI-16 | Settings consolidation: API/dashboard settings, scheduler intervals and the signing-key passphrase are read outside `Settings`. Move them in. | Maintainer | Open |
 | OI-17 | Add `rescore` and `audit verify` to `scheduler run`. They currently run as separate timers or services on every platform. | Maintainer | Open |
 | OI-18 | The Caddy container runs as root (image default). Run it as non-root with `CAP_NET_BIND_SERVICE`. | Maintainer | Open |
