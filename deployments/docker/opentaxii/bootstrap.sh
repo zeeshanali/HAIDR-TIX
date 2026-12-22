@@ -14,5 +14,5 @@ set -eu
 : "${OPENTAXII_CONFIG:=/opt/opentaxii/opentaxii.yml}"
 export OPENTAXII_CONFIG
 
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 exec python "$here/bootstrap.py" "$@"

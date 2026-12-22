@@ -3,19 +3,15 @@ data "aws_vpc" "this" {
 }
 
 locals {
-  db_name   = "haidr_tix"
-  db_user   = "haidr_tix"
+  db_name = "haidr_tix"
+  db_user = "haidr_tix"
+  # One task definition and schedule per key of var.schedules; each runs
+  # `haidr-tix scheduler run-once --job <key>`. The feed fills itself: indicators every
+  # 4 h; publish hourly (auto-approval, then publication of the four haidr-* collections
+  # to var.taxii_api_root_url); rescore applies recency decay and policy/exclusion
+  # changes; audit-verify checks the hash chain (read-only). Exit code 75 (lock held) is
+  # reported as success.
   job_names = keys(var.schedules)
-  # CLI arguments per scheduled job. Keys not listed run `scheduler run-once --job <key>`.
-  # rescore applies recency decay and policy/exclusion changes; audit verify checks the
-  # hash chain (read-only). Exit code 75 (lock held) is reported as success.
-  job_commands = {
-    indicators     = "scheduler run-once --job indicators"
-    rules          = "scheduler run-once --job rules"
-    expire         = "scheduler run-once --job expire"
-    rescore        = "rescore"
-    "audit-verify" = "audit verify"
-  }
 }
 
 # ------------------------------------------------------------------ security groups
@@ -93,8 +89,12 @@ resource "aws_secretsmanager_secret" "database_url" {
 }
 
 resource "aws_secretsmanager_secret_version" "database_url" {
-  secret_id     = aws_secretsmanager_secret.database_url.id
-  secret_string = "postgresql+psycopg://${local.db_user}:${random_password.db.result}@${aws_db_instance.this.address}:5432/${local.db_name}?sslmode=require"
+  secret_id = aws_secretsmanager_secret.database_url.id
+  # sslmode=require encrypts but does not authenticate the server: RDS certificates chain
+  # to the Amazon RDS CAs, which are not in the image's system CA store. To verify, add
+  # the RDS CA bundle to a derived image and set database_sslmode = "verify-full" and
+  # database_sslrootcert.
+  secret_string = "postgresql+psycopg://${local.db_user}:${random_password.db.result}@${aws_db_instance.this.address}:5432/${local.db_name}?sslmode=${var.database_sslmode}${var.database_sslrootcert == "" ? "" : "&sslrootcert=${var.database_sslrootcert}"}"
 }
 
 resource "aws_secretsmanager_secret" "taxii_password" {
@@ -157,7 +157,7 @@ resource "aws_iam_role_policy_attachment" "execution" {
 
 data "aws_iam_policy_document" "read_secrets" {
   statement {
-    actions   = ["secretsmanager:GetSecretValue"]
+    actions = ["secretsmanager:GetSecretValue"]
     resources = [
       aws_secretsmanager_secret.database_url.arn,
       aws_secretsmanager_secret.taxii_password.arn,
@@ -223,11 +223,17 @@ locals {
     { name = "HAIDR_TIX_ENVIRONMENT", value = "production" },
     { name = "HAIDR_TIX_DATA_DIR", value = "/var/lib/haidr-tix" },
     { name = "HAIDR_TIX_LOG_JSON", value = "true" },
-    { name = "HAIDR_TIX_TAXII_DISCOVERY_URL", value = var.taxii_discovery_url },
-    { name = "HAIDR_TIX_TAXII_USERNAME", value = "haidr-publisher" },
   ]
   common_secrets = [
     { name = "HAIDR_TIX_DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn },
+  ]
+  # TAXII writer settings and password: the publish task definition only.
+  taxii_writer_env = [
+    { name = "HAIDR_TIX_TAXII_DISCOVERY_URL", value = var.taxii_discovery_url },
+    { name = "HAIDR_TIX_TAXII_API_ROOT_URL", value = var.taxii_api_root_url },
+    { name = "HAIDR_TIX_TAXII_USERNAME", value = var.taxii_writer_username },
+  ]
+  taxii_writer_secrets = [
     { name = "HAIDR_TIX_TAXII_PASSWORD", valueFrom = aws_secretsmanager_secret.taxii_password.arn },
   ]
   log_config = {
@@ -275,10 +281,14 @@ resource "aws_ecs_task_definition" "job" {
     # Exit 75 = skipped (single-writer lock held) -> success.
     entryPoint = each.key == "migrate" ? null : ["/bin/sh", "-c"]
     command = each.key == "migrate" ? ["db", "upgrade"] : [
-      "haidr-tix ${lookup(local.job_commands, each.key, "scheduler run-once --job ${each.key}")}; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"
+      "haidr-tix scheduler run-once --job ${each.key}; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"
     ]
-    environment      = concat(local.common_env, [{ name = "HAIDR_TIX_HEALTHCHECK_URL", value = "none" }])
-    secrets          = local.common_secrets
+    environment = concat(
+      local.common_env,
+      [{ name = "HAIDR_TIX_HEALTHCHECK_URL", value = "none" }],
+      each.key == "publish" ? local.taxii_writer_env : [],
+    )
+    secrets          = concat(local.common_secrets, each.key == "publish" ? local.taxii_writer_secrets : [])
     logConfiguration = local.log_config
   })])
 }

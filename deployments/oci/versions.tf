@@ -1,6 +1,7 @@
 # HAIDR-TIX on Oracle Cloud Infrastructure (Option G).
-# Status: NOT integration-tested. `terraform validate` and `plan` have not been run by the
-# project. Review every resource before applying in your own tenancy.
+# Status: `terraform fmt`, `validate` and tflint pass in CI; NOT integration-tested (`plan`
+# and `apply` have not been run by the project). Review every resource before applying in
+# your own tenancy.
 
 terraform {
   required_version = ">= 1.6"

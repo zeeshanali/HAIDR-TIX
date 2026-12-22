@@ -48,6 +48,18 @@ def test_argument_safety(bootstrap: ModuleType) -> None:
     assert args.public_read == ["haidr-agentic-indicators"]
 
 
+def test_reader_never_gets_never_public_collections(bootstrap: ModuleType) -> None:
+    ids = {name: str(bootstrap.collection_id(name)) for name in bootstrap.COLLECTIONS}
+    reader = bootstrap.reader_permissions(ids)
+    writer = bootstrap.writer_permissions(ids)
+    assert {"staging"} == bootstrap.NEVER_PUBLIC
+    assert ids["staging"] not in reader
+    assert set(reader) == {cid for name, cid in ids.items() if name != "staging"}
+    assert all(perms == ["read"] for perms in reader.values())
+    assert set(writer) == set(ids.values())
+    assert all(perms == ["read", "write"] for perms in writer.values())
+
+
 def test_passwords_are_required(bootstrap: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(bootstrap.WRITER_PASSWORD_ENV, raising=False)
     with pytest.raises(SystemExit, match="at least"):

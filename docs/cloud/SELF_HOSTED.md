@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on your own Linux server (Hetzner or any VPS)
 
-> **Integration-test status:** partially tested. The image builds and the compose files validate with `docker compose config`; the production stack has not been run on a public host by the project.
+> **Integration-test status:** partially tested. The images build, the compose files validate with `docker compose config` (every profile and the production override), both Caddyfiles pass `caddy validate`, and the full stack runs locally with Caddy as a non-root user (checked on every commit by the `deploy-templates` CI job and a local smoke test); the production stack has not been run on a public host by the project.
 
 > **Cost:** one VPS. 2 vCPU, 4 GB of RAM and 40 GB of disk is enough to start.
 
@@ -53,12 +53,13 @@ More hardening: [deployments/linux/hardening.md](../../deployments/linux/hardeni
 
 ```bash
 sudo git clone https://github.com/zeeshanali/HAIDR-TIX.git /opt/haidr-tix && cd /opt/haidr-tix
-sudo cp .env.example .env && sudo chmod 600 .env
-openssl rand -hex 32     # run once per CHANGE-ME value and paste it into .env
+sudo scripts/init-env.sh --site <YOUR_DOMAIN>   # .env (0600), a random secret per CHANGE-ME
 ```
 
-Set every `CHANGE-ME` value, `HAIDR_TIX_SITE_ADDRESS=<YOUR_DOMAIN>`,
-`HAIDR_TIX_ADMIN_ALLOWLIST` (your office or VPN ranges) and `ACME_EMAIL`. `.env` is
+Then add `HAIDR_TIX_ADMIN_ALLOWLIST` (your office or VPN ranges) and `ACME_EMAIL` to
+`.env`. PostgreSQL, Grafana and OpenTAXII refuse to start with an empty or placeholder
+password, so an unedited copy of `.env.example` cannot run. `.env` is only used to fill
+in `docker-compose.yml`; each container receives just the variables it needs. `.env` is
 ignored by Git; never commit it. Create API keys:
 
 ```bash
@@ -83,10 +84,10 @@ from your distribution and set `HAIDR_TIX_DATABASE_URL` in `/etc/haidr-tix/haidr
 
 ## 5. Scheduled jobs
 
-The `worker` service runs `haidr-tix scheduler run` (indicators every 4 hours, rule
-releases daily, expiry every 4 hours). The `maintenance` service runs `haidr-tix rescore`
-and `haidr-tix audit verify` once a day. Native installs use the systemd timers in
-`deployments/linux/systemd/`, which treat exit code 75 as success:
+The `worker` service runs `haidr-tix scheduler run`, which runs every job below on its
+interval (counted from the worker's start). Native installs use one systemd timer per
+job in `deployments/linux/systemd/` (`haidr-tix-job@<job>.timer`), which treat exit code
+75 as success:
 
 | Job | Schedule (UTC) | Command |
 |---|---|---|
@@ -101,6 +102,25 @@ PostgreSQL advisory lock; if another job (or a migration) holds it, the new run 
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** After `docker compose up -d`, nothing else is manual: the
+worker ingests the enabled sources at once and every 4 hours, and approves eligible
+intelligence and publishes the four `haidr-*` collections to OpenTAXII at once and every
+hour (in production over HTTPS through Caddy, `https://<YOUR_DOMAIN>/taxii2/`). Native
+installs get the same from the timers; only `haidr-tix-job@publish.service` reads the
+TAXII writer settings, from `/etc/haidr-tix/taxii-writer.env` (root-only, see
+`deployments/linux/taxii-writer.env.example`). To check:
+
+```bash
+alias hc='docker compose -f docker-compose.yml -f deployments/linux/docker-compose.prod.yml'
+hc exec worker haidr-tix status                  # last run of every job: publish = success
+hc logs worker | grep '"job":"publish"'          # "job finished" lines with their status
+hc exec worker haidr-tix scheduler run-once --job publish --json   # counts per collection
+journalctl -u 'haidr-tix-job@publish.service'    # native install
+```
+
+and count each collection with a reader account as shown in
+[Check the feed](../DEPLOYMENT.md#check-the-feed).
 
 ## 6. API and dashboard behind HTTPS
 
@@ -120,15 +140,16 @@ Caddy obtains certificates automatically and serves everything on port 443:
 
 ## Staging TAXII server
 
-The compose stack includes OpenTAXII at `https://<YOUR_DOMAIN>/taxii2/`. Publication is
-a deliberate, manual step done by the one-shot `publisher` service with the writer
-account from `.env` (in production it connects over HTTPS through Caddy). Create one
-reader account per consumer. Publish to staging only:
+The compose stack includes OpenTAXII at `https://<YOUR_DOMAIN>/taxii2/`, and the worker
+publishes the four `haidr-*` collections to it every hour with the writer account from
+`.env` (in production over HTTPS through Caddy). Create one reader account per consumer.
+For manual one-off commands (dry runs, the private `staging` collection, reconcile) use
+the `publisher` tool service, which has the same writer settings:
 
 ```bash
-alias hc='docker compose -f docker-compose.yml -f deployments/linux/docker-compose.prod.yml'
-hc run --rm publisher publish --collection staging --dry-run
-hc run --rm publisher publish --collection staging
+hc --profile tools run --rm publisher publish --collection staging --dry-run
+hc --profile tools run --rm publisher publish --collection staging
+hc --profile tools run --rm publisher publish reconcile --collection haidr-agentic-indicators
 ```
 
 ## Connect Microsoft Sentinel

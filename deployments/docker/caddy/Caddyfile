@@ -6,6 +6,8 @@
 # - Per-client rate limiting (caddy-ratelimit), body size limits, security headers.
 # - OpenTAXII's management interface and the API's /metrics are NOT exposed.
 {
+	# The local CA is for development only; never try to add it to the container's trust store.
+	skip_install_trust
 	order rate_limit before basic_auth
 	servers {
 		timeouts {
@@ -66,8 +68,15 @@
 		}
 	}
 
+	# Access log without API keys: Caddy already redacts Authorization and cookies, but
+	# not X-Api-Key.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>headers>X-Api-Key delete
+			}
+		}
 	}
 }

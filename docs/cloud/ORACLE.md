@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on Oracle Cloud Infrastructure
 
-> **Integration-test status:** not integration-tested. `deployments/oci/*.tf` has been reviewed but `terraform validate`, `plan` and `apply` have not been run by the project.
+> **Integration-test status:** not integration-tested. `deployments/oci/*.tf` passes `terraform fmt`, `terraform validate` and tflint (checked on every commit by the `deploy-templates` CI job); `plan` and `apply` have not been run by the project.
 
 > **Cost:** this creates paid resources: OCI Database with PostgreSQL (billed while it
 > exists, even when idle), Container Instances, a NAT gateway, Vault secrets and, if
@@ -65,7 +65,8 @@ Storage): it contains the generated passwords.
 cd deployments/oci
 terraform init
 terraform plan -out tfplan \
-  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/ -var taxii_username=<WRITER_USER> \
+  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/ \
+  -var taxii_api_root_url=https://<TAXII_HOST>/taxii2/<API_ROOT_ID>/ \
   -var create_load_balancer=true -var certificate_ocid=<CERTIFICATE_OCID> \
   -var 'admin_allowlist_cidrs=["<OFFICE_OR_VPN_CIDR>"]'
 terraform apply tfplan
@@ -74,7 +75,11 @@ terraform apply tfplan
 ## 3. Database
 
 OCI Database with PostgreSQL 16 in the private subnet, reachable only from the
-application network security group, with daily backups (14 days). The migration
+application network security group, with daily backups (14 days). The containers
+connect with `sslmode=require`: encrypted, but the server is not authenticated, because
+its CA is not in the image's system CA store. To verify it, add the CA certificate from
+the OCI console to a derived image and set `database_sslmode = "verify-ca"` and
+`database_sslrootcert`. The migration
 container instance runs `haidr-tix db upgrade` when it is created. Run it again before
 every upgrade:
 
@@ -98,15 +103,27 @@ principals to do so (`schedules` variable):
 |---|---|---|
 | `indicators` | every 4 hours at :05 | `haidr-tix scheduler run-once --job indicators` |
 | `rules` | daily 03:20 | `haidr-tix scheduler run-once --job rules` |
+| `publish` | hourly at :25 | `haidr-tix scheduler run-once --job publish`: auto-approval, then publication of the four `haidr-*` collections to TAXII (idempotent) |
 | `expire` | every 4 hours at :35 | `haidr-tix scheduler run-once --job expire` |
-| `rescore` | daily 02:50 | `haidr-tix rescore`: recency decay, policy and exclusion changes take effect only when it runs |
-| `audit-verify` | daily 05:50 | `haidr-tix audit verify`: checks the hash-chained audit log (read-only) |
+| `rescore` | daily 02:50 | `haidr-tix scheduler run-once --job rescore`: recency decay, policy and exclusion changes take effect only when it runs |
+| `audit-verify` | daily 05:50 | `haidr-tix scheduler run-once --job audit-verify`: checks the hash-chained audit log (read-only) |
 
 The registry has a **single writer** at any time. Every job that writes takes a
 PostgreSQL advisory lock; if another job (or a migration) holds it, the new run stops
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
+
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** Once the migration has run, nothing else is manual:
+`indicators` ingests the enabled sources every 4 hours and `publish` approves eligible
+intelligence and publishes the four `haidr-*` collections every hour. Only the publish
+job's container instance receives the TAXII writer settings (`taxii_api_root_url`,
+`taxii_username`) and the writer password from Vault.
+To check: `oci container-instances container retrieve-logs` for the publish job's
+container ends with `publish: success`; then count each collection with a reader
+account.
+See [Check the feed](../DEPLOYMENT.md#check-the-feed) for the commands.
 
 ## 5. API and dashboard behind HTTPS
 
@@ -133,7 +150,10 @@ allow-listed reliably. Keep the administration paths restricted.
 Run the OpenTAXII image from `deployments/docker/opentaxii` as another Container Instance
 (with an OCI Database with PostgreSQL database for its state) behind a public HTTPS load
 balancer, or use any TAXII 2.1 server you already operate. Create a **writer** for
-HAIDR-TIX and a **reader** for each consumer, then publish to staging only:
+HAIDR-TIX and a **reader** for each consumer, and set `taxii_api_root_url` to the
+server's HTTPS API root. The hourly `publish` job publishes the four `haidr-*` collections to that server
+automatically (see Scheduled jobs). The private `staging` collection is for manual
+tests from an operator workstation with the writer credentials:
 
 ```bash
 haidr-tix publish --collection staging --dry-run

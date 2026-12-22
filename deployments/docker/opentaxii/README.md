@@ -29,28 +29,34 @@ consumers configure them once:
 
 ## Run
 
-Generate the secrets when you deploy. Never commit them.
+Generate the secrets when you deploy and keep them in a file only you can read, so
+they never appear on a command line (`ps`, shell history). Never commit them.
 
 ```bash
 docker build -t haidr-tix-opentaxii deployments/docker/opentaxii
 
+umask 077
+printf '%s=%s\n' \
+  OPENTAXII_AUTH_SECRET "$(openssl rand -hex 32)" \
+  TAXII_WRITER_PASSWORD "$(openssl rand -hex 32)" \
+  TAXII_READER_PASSWORD "$(openssl rand -hex 32)" > opentaxii.env
+
 docker run -d --name opentaxii \
   -p 127.0.0.1:9000:9000 \
   -v haidr-opentaxii-data:/data \
-  -e OPENTAXII_AUTH_SECRET="$(openssl rand -hex 32)" \
-  -e TAXII_WRITER_PASSWORD='<TAXII_WRITER_PASSWORD>' \
-  -e TAXII_READER_PASSWORD='<TAXII_READER_PASSWORD>' \
+  --env-file opentaxii.env \
+  --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   haidr-tix-opentaxii
 ```
 
 `docker-compose.yml` at the repository root runs the same image behind Caddy and
-reads these variables from `.env`.
+passes it only these variables, interpolated from `.env`.
 
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `OPENTAXII_AUTH_SECRET` | yes | Token-signing secret: 32+ characters and not purely numeric. Keep it stable; changing it invalidates issued tokens |
 | `TAXII_WRITER_USERNAME` / `TAXII_WRITER_PASSWORD` | for bootstrap | Publisher identity (read and write on all HAIDR collections). Default user `haidr-writer` |
-| `TAXII_READER_USERNAME` / `TAXII_READER_PASSWORD` | for bootstrap | Consumer identity (read only). Default user `haidr-reader` |
+| `TAXII_READER_USERNAME` / `TAXII_READER_PASSWORD` | for bootstrap | Consumer identity (read only; never on `staging`). Default user `haidr-reader` |
 | `HAIDR_TAXII_PUBLIC_READ` | no | Space-separated collections that allow anonymous read access, e.g. `haidr-agentic-indicators`. `staging` is always refused |
 | `OPENTAXII_DOMAIN` | no | Host and port that the server reports |
 | `OPENTAXII_AUTH_API__PARAMETERS__DB_CONNECTION` | no | Accounts database (default: SQLite under `/data`) |

@@ -5,10 +5,16 @@ metadata:
 data:
   HAIDR_TIX_ENVIRONMENT: production
   HAIDR_TIX_DATA_DIR: /var/lib/haidr-tix
+  # sources.yaml and its drop-in directory sources.d/ ship in the image under /app/config.
+  # To customise them, mount your own files there (keep sources.d/ next to sources.yaml)
+  # or point HAIDR_TIX_SOURCES_DIR at a mounted directory.
   HAIDR_TIX_SOURCES_FILE: /app/config/sources.yaml
   HAIDR_TIX_LOG_JSON: "true"
   HAIDR_TIX_LOG_LEVEL: INFO
-  # HTTPS URL of your TAXII ingress (plain HTTP is refused outside localhost).
-  # Replace in your overlay; the jobs' egress policy allows public 443 only.
+  # HTTPS URLs of your TAXII ingress (plain HTTP is refused in production). The hourly
+  # publish CronJob writes to the API root; its credentials are in the separate
+  # "haidr-tix-taxii-writer" secret. Replace in your overlay; the jobs' egress policy
+  # allows public 443 only. The API root id is fixed by the bundled OpenTAXII bootstrap.
   HAIDR_TIX_TAXII_DISCOVERY_URL: https://taxii.example.org/taxii2/
+  HAIDR_TIX_TAXII_API_ROOT_URL: https://taxii.example.org/taxii2/b75be7c3-b4a6-5cdc-acc8-e7a988fcb29b/
   HAIDR_TIX_METRICS_TEXTFILE: /var/lib/haidr-tix/metrics/haidr_tix.prom

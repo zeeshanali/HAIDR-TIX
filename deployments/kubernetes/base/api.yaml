@@ -42,6 +42,11 @@ spec:
             #   kubectl -n haidr-tix create secret generic haidr-tix-api-keys --from-file=api-keys.yaml
             - name: HAIDR_TIX_API_KEYS_FILE
               value: /etc/haidr-tix/api-keys.yaml
+            # Trust X-Forwarded-For only from the ingress controller, so login throttling
+            # sees the real client. CHANGE to your cluster's pod CIDR (the "api"
+            # NetworkPolicy already limits who can connect). Never "*".
+            - name: FORWARDED_ALLOW_IPS
+              value: "10.0.0.0/8"
           readinessProbe:
             httpGet:
               path: /readyz

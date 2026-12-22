@@ -57,17 +57,23 @@ spec:
               memory: 512Mi
           securityContext:
             allowPrivilegeEscalation: false
-            # OpenTAXII may write caches outside /data; keep the root FS writable but unprivileged.
-            readOnlyRootFilesystem: false
+            # State lives on /data; gunicorn's heartbeat files and Python temp files go to
+            # the /tmp emptyDir.
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: opentaxii-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service

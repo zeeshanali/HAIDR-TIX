@@ -1,4 +1,5 @@
-# One-shot HAIDR-TIX job (instance name = job: indicators, rules, expire, health).
+# One-shot HAIDR-TIX job. Instance name = scheduler job: indicators, rules, publish,
+# expire, rescore, audit-verify, health (see `haidr-tix scheduler list`).
 # Exit code 75 means "skipped: the single-writer lock is held by another job"; it is
 # treated as success so overlapping timers never alarm or corrupt state.
 [Unit]

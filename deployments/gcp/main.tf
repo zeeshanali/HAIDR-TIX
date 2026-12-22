@@ -1,21 +1,24 @@
 locals {
-  db_name   = "haidr_tix"
-  db_user   = "haidr_tix"
+  db_name = "haidr_tix"
+  db_user = "haidr_tix"
+  # One Cloud Run Job and schedule per key of var.schedules; each runs
+  # `haidr-tix scheduler run-once --job <key>`. The feed fills itself: indicators every
+  # 4 h; publish hourly (auto-approval, then publication of the four haidr-* collections
+  # to var.taxii_api_root_url); rescore applies recency decay and policy/exclusion
+  # changes; audit-verify checks the hash chain (read-only). Exit code 75 (lock held) is
+  # reported as success.
   job_names = keys(var.schedules)
-  # CLI arguments per scheduled job. Keys not listed run `scheduler run-once --job <key>`.
-  # rescore applies recency decay and policy/exclusion changes; audit verify checks the
-  # hash chain (read-only). Exit code 75 (lock held) is reported as success.
-  job_commands = {
-    indicators     = "scheduler run-once --job indicators"
-    rules          = "scheduler run-once --job rules"
-    expire         = "scheduler run-once --job expire"
-    rescore        = "rescore"
-    "audit-verify" = "audit verify"
+  # TAXII writer settings: the publish job only (its own service account reads the
+  # writer password; the other jobs cannot).
+  taxii_writer_env = {
+    HAIDR_TIX_TAXII_DISCOVERY_URL = var.taxii_discovery_url
+    HAIDR_TIX_TAXII_API_ROOT_URL  = var.taxii_api_root_url
+    HAIDR_TIX_TAXII_USERNAME      = var.taxii_writer_username
   }
 }
 
 resource "google_project_service" "apis" {
-  for_each           = toset(["run.googleapis.com", "cloudscheduler.googleapis.com", "sqladmin.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com"])
+  for_each           = toset(["run.googleapis.com", "cloudscheduler.googleapis.com", "sqladmin.googleapis.com", "secretmanager.googleapis.com", "monitoring.googleapis.com", "compute.googleapis.com", "servicenetworking.googleapis.com"])
   service            = each.key
   disable_on_destroy = false
 }
@@ -26,15 +29,46 @@ resource "google_service_account" "app" {
   display_name = "HAIDR-TIX application"
 }
 
+resource "google_service_account" "publisher" {
+  account_id   = "${var.name}-publisher"
+  display_name = "HAIDR-TIX publish job (TAXII writer)"
+}
+
 resource "google_service_account" "scheduler" {
   account_id   = "${var.name}-scheduler"
   display_name = "HAIDR-TIX Cloud Scheduler invoker"
 }
 
-resource "google_project_iam_member" "app_sql" {
-  project = var.project_id
-  role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.app.email}"
+# ------------------------------------------------------------------- network
+# Cloud SQL has a private IP only. The jobs reach it through Direct VPC egress on this
+# subnet (private ranges only; public HTTPS to the sources leaves Cloud Run directly).
+resource "google_compute_network" "this" {
+  name                    = var.name
+  auto_create_subnetworks = false
+  depends_on              = [google_project_service.apis]
+}
+
+resource "google_compute_subnetwork" "jobs" {
+  name                     = "${var.name}-jobs"
+  region                   = var.region
+  network                  = google_compute_network.this.id
+  ip_cidr_range            = var.jobs_subnet_cidr
+  private_ip_google_access = true
+}
+
+# Private services access: the peering range Cloud SQL takes its private IP from.
+resource "google_compute_global_address" "sql" {
+  name          = "${var.name}-sql"
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  prefix_length = 20
+  network       = google_compute_network.this.id
+}
+
+resource "google_service_networking_connection" "sql" {
+  network                 = google_compute_network.this.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.sql.name]
 }
 
 # ------------------------------------------------------------------- Cloud SQL
@@ -47,7 +81,7 @@ resource "google_sql_database_instance" "this" {
   name             = var.name
   database_version = "POSTGRES_16"
   region           = var.region
-  depends_on       = [google_project_service.apis]
+  depends_on       = [google_project_service.apis, google_service_networking_connection.sql]
   settings {
     tier              = var.db_tier
     availability_type = "ZONAL"
@@ -60,8 +94,9 @@ resource "google_sql_database_instance" "this" {
       }
     }
     ip_configuration {
-      ipv4_enabled = true # Cloud Run connects through the Cloud SQL connector (IAM + TLS); no authorised networks
-      ssl_mode     = "ENCRYPTED_ONLY"
+      ipv4_enabled    = false # private IP only: no public endpoint
+      private_network = google_compute_network.this.id
+      ssl_mode        = "ENCRYPTED_ONLY"
     }
   }
   deletion_protection = true
@@ -88,8 +123,12 @@ resource "google_secret_manager_secret" "database_url" {
 }
 
 resource "google_secret_manager_secret_version" "database_url" {
-  secret      = google_secret_manager_secret.database_url.id
-  secret_data = "postgresql+psycopg://${local.db_user}:${random_password.db.result}@/${local.db_name}?host=/cloudsql/${google_sql_database_instance.this.connection_name}"
+  secret = google_secret_manager_secret.database_url.id
+  # TLS is enforced by the server (ENCRYPTED_ONLY); sslmode=require does not authenticate
+  # the server, whose certificate comes from the instance's own CA. To verify it, put
+  # that CA (google_sql_database_instance.this.server_ca_cert) in the image and use
+  # sslmode=verify-ca with sslrootcert.
+  secret_data = "postgresql+psycopg://${local.db_user}:${random_password.db.result}@${google_sql_database_instance.this.private_ip_address}:5432/${local.db_name}?sslmode=require"
 }
 
 resource "google_secret_manager_secret" "taxii_password" {
@@ -106,10 +145,14 @@ resource "google_secret_manager_secret_version" "taxii_password" {
 }
 
 resource "google_secret_manager_secret_iam_member" "app" {
-  for_each  = { db = google_secret_manager_secret.database_url.id, taxii = google_secret_manager_secret.taxii_password.id }
-  secret_id = each.value
+  for_each = {
+    "app-db"        = [google_secret_manager_secret.database_url.id, google_service_account.app.email]
+    "publish-db"    = [google_secret_manager_secret.database_url.id, google_service_account.publisher.email]
+    "publish-taxii" = [google_secret_manager_secret.taxii_password.id, google_service_account.publisher.email]
+  }
+  secret_id = each.value[0]
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.app.email}"
+  member    = "serviceAccount:${each.value[1]}"
 }
 
 # ------------------------------------------------------------- Cloud Run Jobs
@@ -123,21 +166,22 @@ resource "google_cloud_run_v2_job" "job" {
     parallelism = 1
     task_count  = 1
     template {
-      service_account = google_service_account.app.email
+      service_account = each.key == "publish" ? google_service_account.publisher.email : google_service_account.app.email
       timeout         = each.key == "migrate" ? "900s" : "3600s"
       max_retries     = 0
-      volumes {
-        name = "cloudsql"
-        cloud_sql_instance {
-          instances = [google_sql_database_instance.this.connection_name]
+      vpc_access {
+        network_interfaces {
+          network    = google_compute_network.this.id
+          subnetwork = google_compute_subnetwork.jobs.id
         }
+        egress = "PRIVATE_RANGES_ONLY"
       }
       containers {
         image = var.image
         # Exit 75 = skipped (single-writer lock held) -> success.
         command = each.key == "migrate" ? null : ["/bin/sh", "-c"]
         args = each.key == "migrate" ? ["db", "upgrade"] : [
-          "haidr-tix ${lookup(local.job_commands, each.key, "scheduler run-once --job ${each.key}")}; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"
+          "haidr-tix scheduler run-once --job ${each.key}; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"
         ]
         resources {
           limits = { cpu = "1", memory = "1Gi" }
@@ -158,13 +202,12 @@ resource "google_cloud_run_v2_job" "job" {
           name  = "HAIDR_TIX_HEALTHCHECK_URL"
           value = "none"
         }
-        env {
-          name  = "HAIDR_TIX_TAXII_DISCOVERY_URL"
-          value = var.taxii_discovery_url
-        }
-        env {
-          name  = "HAIDR_TIX_TAXII_USERNAME"
-          value = "haidr-publisher"
+        dynamic "env" {
+          for_each = each.key == "publish" ? local.taxii_writer_env : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
         }
         env {
           name = "HAIDR_TIX_DATABASE_URL"
@@ -175,18 +218,17 @@ resource "google_cloud_run_v2_job" "job" {
             }
           }
         }
-        env {
-          name = "HAIDR_TIX_TAXII_PASSWORD"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.taxii_password.secret_id
-              version = "latest"
+        dynamic "env" {
+          for_each = each.key == "publish" ? [google_secret_manager_secret.taxii_password.secret_id] : []
+          content {
+            name = "HAIDR_TIX_TAXII_PASSWORD"
+            value_source {
+              secret_key_ref {
+                secret  = env.value
+                version = "latest"
+              }
             }
           }
-        }
-        volume_mounts {
-          name       = "cloudsql"
-          mount_path = "/cloudsql"
         }
       }
     }

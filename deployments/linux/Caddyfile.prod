@@ -1,4 +1,11 @@
 # Production Caddyfile (public ACME certificate, admin access restricted by source IP).
+#
+# Environment (set by deployments/linux/docker-compose.prod.yml):
+#   HAIDR_TIX_SITE_ADDRESS     public DNS name
+#   HAIDR_TIX_ADMIN_ALLOWLIST  space-separated CIDRs allowed to reach admin paths
+#   HAIDR_TIX_OPENTAXII_IP     OpenTAXII's backend address; the worker publishes from it
+#   HAIDR_TIX_HSTS             optional HSTS value; add "; preload" only once you have
+#                              decided to submit the domain to the browsers' preload list
 {
 	email {$ACME_EMAIL}
 	order rate_limit before basic_auth
@@ -10,7 +17,7 @@
 		max_size 16MB
 	}
 	header {
-		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		Strict-Transport-Security "{$HAIDR_TIX_HSTS:max-age=63072000; includeSubDomains}"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
@@ -34,9 +41,20 @@
 		not path /api/v1/public /api/v1/public/*
 		not remote_ip {$HAIDR_TIX_ADMIN_ALLOWLIST}
 	}
+	# TAXII is read-only from the internet: writes (any method but GET, HEAD and OPTIONS)
+	# only from the worker (it shares OpenTAXII's backend address) or the allow-list. Not
+	# the whole backend subnet: clients relayed by Docker's userland proxy (IPv6 clients
+	# of an IPv4 bridge, the host itself) appear as its gateway address. A leaked writer
+	# password alone cannot poison the collections.
+	@taxii_write {
+		path /taxii2 /taxii2/*
+		not method GET HEAD OPTIONS
+		not remote_ip {$HAIDR_TIX_OPENTAXII_IP:10.231.47.11} {$HAIDR_TIX_ADMIN_ALLOWLIST}
+	}
 	route {
 		respond @blocked 404
 		respond @admin 403
+		respond @taxii_write 403
 
 		# TAXII 2.1 for authenticated readers (Sentinel and other consumers).
 		handle /taxii2/* {
@@ -49,8 +67,15 @@
 			reverse_proxy api:8000
 		}
 	}
+	# Access log without API keys: Caddy already redacts Authorization and cookies, but
+	# not X-Api-Key.
 	log {
 		output stdout
-		format json
+		format filter {
+			wrap json
+			fields {
+				request>headers>X-Api-Key delete
+			}
+		}
 	}
 }

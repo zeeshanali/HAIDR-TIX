@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on Google Cloud
 
-> **Integration-test status:** not integration-tested. `deployments/gcp/*.tf` has been reviewed but `terraform validate`, `plan` and `apply` have not been run by the project.
+> **Integration-test status:** not integration-tested. `deployments/gcp/*.tf` passes `terraform fmt`, `terraform validate` and tflint (checked on every commit by the `deploy-templates` CI job); `plan` and `apply` have not been run by the project.
 
 > **Cost:** this creates paid resources: Cloud SQL for PostgreSQL, Cloud Run job
 > executions (and the optional API service), Cloud Scheduler jobs, Secret Manager and
@@ -38,8 +38,9 @@ All files: [`deployments/gcp/`](../../deployments/gcp/).
 ## 1. Secrets
 
 Terraform generates the database password and stores the database URL and TAXII writer
-password in **Secret Manager**. Only the application service account can read them; the
-scheduler service account may only invoke the jobs. Create the API secrets yourself:
+password in **Secret Manager**. The application service account can read the database
+URL; only the publish job's own service account can also read the TAXII writer password.
+The scheduler service account may only invoke the jobs. Create the API secrets yourself:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate && pip install haidr-tix
@@ -55,14 +56,19 @@ cd deployments/gcp
 terraform init
 terraform plan -out tfplan -var project_id=<PROJECT_ID> -var region=<REGION> \
   -var image=<REGION>-docker.pkg.dev/<PROJECT_ID>/<REPOSITORY>/haidr-tix:0.1.0 \
-  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/
+  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/ \
+  -var taxii_api_root_url=https://<TAXII_HOST>/taxii2/<API_ROOT_ID>/
 terraform apply tfplan
 ```
 
 ## 3. Database
 
-Cloud SQL for PostgreSQL 16 with automated backups, point-in-time recovery, encrypted
-connections only and deletion protection. Apply migrations once, and before every
+Cloud SQL for PostgreSQL 16 with a **private IP only** (private services access; no
+public endpoint), automated backups, point-in-time recovery, encrypted connections only
+and deletion protection. The jobs reach it through Direct VPC egress on the template's
+subnet and connect with `sslmode=require`: the connection is encrypted, but the server
+is not authenticated unless you add the instance's CA certificate to the image and
+switch the database URL to `sslmode=verify-ca&sslrootcert=<path>`. Apply migrations once, and before every
 upgrade:
 
 ```bash
@@ -79,15 +85,26 @@ parallelism 1 and no retries, and a Cloud Monitoring alert fires on failed execu
 |---|---|---|
 | `indicators` | every 4 hours at :05 | `haidr-tix scheduler run-once --job indicators` |
 | `rules` | daily 03:20 | `haidr-tix scheduler run-once --job rules` |
+| `publish` | hourly at :25 | `haidr-tix scheduler run-once --job publish`: auto-approval, then publication of the four `haidr-*` collections to TAXII (idempotent) |
 | `expire` | every 4 hours at :35 | `haidr-tix scheduler run-once --job expire` |
-| `rescore` | daily 02:50 | `haidr-tix rescore`: recency decay, policy and exclusion changes take effect only when it runs |
-| `audit-verify` | daily 05:50 | `haidr-tix audit verify`: checks the hash-chained audit log (read-only) |
+| `rescore` | daily 02:50 | `haidr-tix scheduler run-once --job rescore`: recency decay, policy and exclusion changes take effect only when it runs |
+| `audit-verify` | daily 05:50 | `haidr-tix scheduler run-once --job audit-verify`: checks the hash-chained audit log (read-only) |
 
 The registry has a **single writer** at any time. Every job that writes takes a
 PostgreSQL advisory lock; if another job (or a migration) holds it, the new run stops
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
+
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** Once the migration has run, nothing else is manual:
+`indicators` ingests the enabled sources every 4 hours and `publish` approves eligible
+intelligence and publishes the four `haidr-*` collections every hour. Only the publish
+Cloud Run Job receives the TAXII writer settings (`taxii_api_root_url`,
+`taxii_writer_username`), and only its own service account can read the writer password.
+To check: `gcloud run jobs executions list --job haidr-tix-publish` (the execution's
+log ends with `publish: success`), then count each collection with a reader account.
+See [Check the feed](../DEPLOYMENT.md#check-the-feed) for the commands.
 
 ## 5. API and dashboard behind HTTPS
 
@@ -98,14 +115,18 @@ traffic only from the load balancer:
 gcloud run deploy haidr-tix-api --region <REGION> --project <PROJECT_ID> \
   --image <IMAGE> --args=serve,--host,0.0.0.0,--port,8000 --port 8000 \
   --service-account "$(terraform output -raw app_service_account)" \
-  --add-cloudsql-instances "$(terraform output -raw sql_connection_name)" \
+  --network "$(terraform output -raw network)" --subnet "$(terraform output -raw jobs_subnet)" \
+  --vpc-egress private-ranges-only \
   --set-env-vars HAIDR_TIX_ENVIRONMENT=production,HAIDR_TIX_API_KEYS_FILE=/etc/haidr-tix/api-keys.yaml \
   --set-secrets HAIDR_TIX_DATABASE_URL=haidr-tix-database-url:latest,HAIDR_TIX_SESSION_SECRET=haidr-tix-session-secret:latest,/etc/haidr-tix/api-keys.yaml=haidr-tix-api-keys:latest \
   --ingress internal-and-cloud-load-balancing --allow-unauthenticated
 ```
 
 `--allow-unauthenticated` lets requests reach the application, which enforces its own
-API keys. `internal-and-cloud-load-balancing` blocks direct access to the `run.app` URL.
+API keys. Direct VPC egress lets the service reach Cloud SQL's private IP. Set
+`FORWARDED_ALLOW_IPS` to the addresses of the proxies in front of the API (the load
+balancer appends its own address to `X-Forwarded-For`), so that login throttling sees
+the real client; never `*`. `internal-and-cloud-load-balancing` blocks direct access to the `run.app` URL.
 Grant the application service account access to the two new secrets. Put an **external
 HTTPS load balancer** with a Google-managed certificate and a **Cloud Armor** policy in
 front:
@@ -125,7 +146,9 @@ Run the OpenTAXII image from `deployments/docker/opentaxii` as a Cloud Run servi
 the same load balancer (path `/taxii2/`), or use any TAXII 2.1 server you already
 operate. OpenTAXII needs persistent storage: point it at a Cloud SQL database rather
 than a local file. Create a **writer** for HAIDR-TIX and a **reader** for each consumer,
-then publish to staging only:
+and set `taxii_api_root_url` to the server's HTTPS API root. The hourly `publish` job publishes the four `haidr-*` collections to that server
+automatically (see Scheduled jobs). The private `staging` collection is for manual
+tests from an operator workstation with the writer credentials:
 
 ```bash
 haidr-tix publish --collection staging --dry-run

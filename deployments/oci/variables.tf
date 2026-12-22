@@ -96,21 +96,44 @@ variable "container_shape" {
 }
 
 variable "taxii_discovery_url" {
-  description = "Staging TAXII discovery URL (HTTPS). Empty disables publication settings."
+  description = "TAXII 2.1 discovery URL (HTTPS), e.g. https://taxii.example.org/taxii2/."
+  type        = string
+  default     = ""
+}
+
+variable "taxii_api_root_url" {
+  description = "TAXII API root URL (HTTPS) the hourly publish job writes to, e.g. https://taxii.example.org/taxii2/<api-root-id>/. Empty: the job still auto-approves but skips publication."
   type        = string
   default     = ""
 }
 
 variable "taxii_username" {
-  type    = string
-  default = ""
+  description = "TAXII writer account name (write access to the haidr-* collections)."
+  type        = string
+  default     = "haidr-publisher"
 }
 
 variable "taxii_password" {
-  description = "Staging TAXII writer password. Pass via TF_VAR_taxii_password; it is stored in OCI Vault."
+  description = "TAXII writer password. Pass via TF_VAR_taxii_password; it is stored in OCI Vault and given to the publish job only."
   type        = string
   default     = ""
   sensitive   = true
+}
+
+variable "database_sslmode" {
+  description = "libpq sslmode for the PostgreSQL connection. verify-ca needs database_sslrootcert: the OCI PostgreSQL CA is not in the image's system CA store."
+  type        = string
+  default     = "require"
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.database_sslmode)
+    error_message = "database_sslmode must be require, verify-ca or verify-full."
+  }
+}
+
+variable "database_sslrootcert" {
+  description = "Path, inside the image, of the OCI PostgreSQL CA certificate for verify-ca / verify-full. Empty: none."
+  type        = string
+  default     = ""
 }
 
 variable "schedules" {
@@ -122,6 +145,7 @@ variable "schedules" {
   default = {
     indicators     = { start = "5 */4 * * *", stop = "0 */4 * * *" }
     rules          = { start = "20 3 * * *", stop = "15 3 * * *" }
+    publish        = { start = "25 * * * *", stop = "20 * * * *" }
     expire         = { start = "35 1-23/4 * * *", stop = "30 1-23/4 * * *" }
     rescore        = { start = "50 2 * * *", stop = "45 2 * * *" }
     "audit-verify" = { start = "50 5 * * *", stop = "45 5 * * *" }

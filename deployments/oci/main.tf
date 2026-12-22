@@ -5,41 +5,42 @@
 locals {
   ad_name = data.oci_identity_availability_domains.ads.availability_domains[0].name
 
+  # sslmode=require encrypts but does not authenticate the server: OCI Database with
+  # PostgreSQL certificates come from a CA that is not in the image's system store. To
+  # verify, add that CA certificate to a derived image and set database_sslmode =
+  # "verify-ca" (the endpoint is addressed by IP) and database_sslrootcert.
   database_url = format(
-    "postgresql+psycopg://%s:%s@%s:5432/%s?sslmode=require",
+    "postgresql+psycopg://%s:%s@%s:5432/%s?sslmode=%s%s",
     var.psql_admin_username,
     random_password.db.result,
     oci_psql_db_system.this.network_details[0].primary_db_endpoint_private_ip,
     var.psql_database,
+    var.database_sslmode,
+    var.database_sslrootcert == "" ? "" : "&sslrootcert=${var.database_sslrootcert}",
   )
 
   # Settings shared by every container. Secrets are read back from OCI Vault below.
-  common_env = merge(
-    {
-      HAIDR_TIX_ENVIRONMENT  = "production"
-      HAIDR_TIX_LOG_JSON     = "true"
-      HAIDR_TIX_DATABASE_URL = base64decode(data.oci_secrets_secretbundle.database_url.secret_bundle_content[0].content)
-    },
-    var.taxii_discovery_url == "" ? {} : {
-      HAIDR_TIX_TAXII_DISCOVERY_URL = var.taxii_discovery_url
-      HAIDR_TIX_TAXII_USERNAME      = var.taxii_username
-      HAIDR_TIX_TAXII_PASSWORD      = base64decode(data.oci_secrets_secretbundle.taxii_password[0].secret_bundle_content[0].content)
-    },
-  )
-
-  # Exit code 75 means "skipped: another writer holds the lock" and is reported as success.
-  job_script = "haidr-tix %s; rc=$?; if [ $rc -eq 75 ]; then echo 'skipped: lock held'; exit 0; fi; exit $rc"
-
-  # CLI arguments per scheduled job. Keys not listed run `scheduler run-once --job <key>`.
-  # rescore applies recency decay and policy/exclusion changes; audit verify checks the
-  # hash chain (read-only).
-  job_commands = {
-    indicators     = "scheduler run-once --job indicators"
-    rules          = "scheduler run-once --job rules"
-    expire         = "scheduler run-once --job expire"
-    rescore        = "rescore"
-    "audit-verify" = "audit verify"
+  common_env = {
+    HAIDR_TIX_ENVIRONMENT  = "production"
+    HAIDR_TIX_LOG_JSON     = "true"
+    HAIDR_TIX_DATABASE_URL = base64decode(data.oci_secrets_secretbundle.database_url.secret_bundle_content[0].content)
   }
+
+  # TAXII writer settings: the publish job only. Without taxii_api_root_url the job
+  # still auto-approves but skips publication.
+  taxii_writer_env = var.taxii_api_root_url == "" ? {} : {
+    HAIDR_TIX_TAXII_DISCOVERY_URL = var.taxii_discovery_url
+    HAIDR_TIX_TAXII_API_ROOT_URL  = var.taxii_api_root_url
+    HAIDR_TIX_TAXII_USERNAME      = var.taxii_username
+    HAIDR_TIX_TAXII_PASSWORD      = base64decode(data.oci_secrets_secretbundle.taxii_password[0].secret_bundle_content[0].content)
+  }
+
+  # Each scheduled job runs `haidr-tix scheduler run-once --job <key>`. The feed fills
+  # itself: indicators every 4 h; publish hourly (auto-approval, then publication of the
+  # four haidr-* collections); rescore applies recency decay and policy/exclusion
+  # changes; audit-verify checks the hash chain (read-only).
+  # Exit code 75 means "skipped: another writer holds the lock" and is reported as success.
+  job_script = "haidr-tix scheduler run-once --job %s; rc=$?; if [ $rc -eq 75 ]; then echo 'skipped: lock held'; exit 0; fi; exit $rc"
 }
 
 # --------------------------------------------------------------------------- OCI Vault
@@ -114,7 +115,7 @@ resource "oci_vault_secret" "session_secret" {
 }
 
 resource "oci_vault_secret" "taxii_password" {
-  count          = var.taxii_discovery_url == "" ? 0 : 1
+  count          = var.taxii_api_root_url == "" ? 0 : 1
   compartment_id = var.compartment_ocid
   vault_id       = oci_kms_vault.this.id
   key_id         = oci_kms_key.secrets.id
@@ -137,7 +138,7 @@ data "oci_secrets_secretbundle" "session_secret" {
 }
 
 data "oci_secrets_secretbundle" "taxii_password" {
-  count     = var.taxii_discovery_url == "" ? 0 : 1
+  count     = var.taxii_api_root_url == "" ? 0 : 1
   secret_id = oci_vault_secret.taxii_password[0].id
 }
 
@@ -234,6 +235,9 @@ resource "oci_container_instances_container_instance" "api" {
       local.common_env,
       {
         HAIDR_TIX_SESSION_SECRET = base64decode(data.oci_secrets_secretbundle.session_secret.secret_bundle_content[0].content)
+        # Trust X-Forwarded-For only from the load balancer's subnet, so login
+        # throttling sees the real client.
+        FORWARDED_ALLOW_IPS = var.public_subnet_cidr
       },
       var.api_keys_yaml == "" ? {} : { HAIDR_TIX_API_KEYS_FILE = "/etc/haidr-tix/api-keys.yaml" },
     )
@@ -366,8 +370,8 @@ resource "oci_container_instances_container_instance" "job" {
     display_name          = "job-${each.key}"
     image_url             = var.image
     command               = ["/bin/sh", "-c"]
-    arguments             = [format(local.job_script, lookup(local.job_commands, each.key, "scheduler run-once --job ${each.key}"))]
-    environment_variables = merge(local.common_env, { HAIDR_TIX_HEALTHCHECK_URL = "none" })
+    arguments             = [format(local.job_script, each.key)]
+    environment_variables = merge(local.common_env, { HAIDR_TIX_HEALTHCHECK_URL = "none" }, each.key == "publish" ? local.taxii_writer_env : {})
 
     security_context {
       security_context_type          = "LINUX"

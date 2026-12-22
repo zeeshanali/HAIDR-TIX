@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on Microsoft Azure
 
-> **Integration-test status:** not integration-tested. `deployments/azure/main.bicep` has been reviewed but not compiled or deployed by the project.
+> **Integration-test status:** not integration-tested. `deployments/azure/main.bicep` passes `az bicep build` and `az bicep lint` (checked on every commit by the `deploy-templates` CI job) but has not been deployed by the project.
 
 > **Cost:** this creates paid resources: Azure Database for PostgreSQL Flexible Server,
 > Container Apps (API and jobs), Key Vault and Log Analytics. Delete the resource group
@@ -57,40 +57,60 @@ manager.
 ```bash
 az login
 az group create -n rg-haidr-tix -l <REGION>
+# Secrets go into a 0600 parameters file built from environment variables, so they never
+# appear on a command line (ps, shell history).
+read -rsp 'TAXII writer password: ' TAXII_WRITER_PASSWORD; echo
+export TAXII_WRITER_PASSWORD PG_PASSWORD="$(openssl rand -hex 24)" SESSION_SECRET="$(openssl rand -hex 32)"
+umask 077
+jq -n --rawfile keys api-keys.yaml '{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  contentVersion: "1.0.0.0",
+  parameters: {
+    postgresAdminPassword: {value: env.PG_PASSWORD}, sessionSecret: {value: env.SESSION_SECRET},
+    taxiiWriterPassword: {value: env.TAXII_WRITER_PASSWORD}, apiKeysYaml: {value: $keys}}}' \
+  > secrets.parameters.json
 az deployment group create -g rg-haidr-tix -f deployments/azure/main.bicep \
+  -p @secrets.parameters.json \
   -p image=<REGISTRY>/haidr-tix:0.1.0 registryServer=<REGISTRY> \
-     postgresAdminPassword="$(openssl rand -hex 24)" \
-     sessionSecret="$(openssl rand -hex 32)" \
-     apiKeysYaml="$(cat api-keys.yaml)" \
      taxiiDiscoveryUrl=https://<TAXII_HOST>/taxii2/ \
-     taxiiWriterPassword='<TAXII_WRITER_PASSWORD>'
+     taxiiApiRootUrl=https://<TAXII_HOST>/taxii2/<API_ROOT_ID>/
+rm -f secrets.parameters.json
 ```
 
 ## 3. Database
 
-The template creates PostgreSQL 16 Flexible Server (Burstable B1ms, TLS required) and the
-`haidr_tix` database. Apply migrations once, and again before every upgrade:
+The template creates PostgreSQL 16 Flexible Server (Burstable B1ms) with **private access
+only**: a delegated subnet in the template's VNet, a private DNS zone and no public
+endpoint. The apps connect with `sslmode=verify-full` against the image's system CA
+bundle. The template also creates the `haidr_tix` database. Apply migrations once, and again before every upgrade:
 
 ```bash
 az containerapp job start -g rg-haidr-tix -n haidrtix-job-migrate
 az containerapp job execution list -g rg-haidr-tix -n haidrtix-job-migrate -o table
 ```
 
-For production, replace the `AllowAzureServices` firewall rule with VNet integration
-(private access) and size the server for your data volume.
+For production, size the server for your data volume and replace the administrator
+login in the database URL with a least-privilege role (see the
+[template README](../../deployments/azure/README.md)). Choose `vnetAddressPrefix`,
+`appsSubnetPrefix` and `postgresSubnetPrefix` so they do not overlap networks you peer
+with. Azure fixes a server's network mode, and a Container Apps environment's VNet, when
+they are created. A deployment made from an earlier version of the template (public
+access) therefore cannot be switched in place. Deploy into a new resource group,
+restore a `pg_dump` into the new server, then delete the old group.
 
 ## 4. Scheduled jobs
 
-Five scheduled Container Apps Jobs, each with parallelism 1 and a 1-hour timeout
+Six scheduled Container Apps Jobs, each with parallelism 1 and a 1-hour timeout
 (`schedules` parameter):
 
 | Job | Schedule (UTC) | Command |
 |---|---|---|
 | `indicators` | every 4 hours at :05 | `haidr-tix scheduler run-once --job indicators` |
 | `rules` | daily 03:20 | `haidr-tix scheduler run-once --job rules` |
+| `publish` | hourly at :25 | `haidr-tix scheduler run-once --job publish`: auto-approval, then publication of the four `haidr-*` collections to TAXII (idempotent) |
 | `expire` | every 4 hours at :35 | `haidr-tix scheduler run-once --job expire` |
-| `rescore` | daily 02:50 | `haidr-tix rescore`: recency decay, policy and exclusion changes take effect only when it runs |
-| `audit-verify` | daily 05:50 | `haidr-tix audit verify`: checks the hash-chained audit log (read-only) |
+| `rescore` | daily 02:50 | `haidr-tix scheduler run-once --job rescore`: recency decay, policy and exclusion changes take effect only when it runs |
+| `audit-verify` | daily 05:50 | `haidr-tix scheduler run-once --job audit-verify`: checks the hash-chained audit log (read-only) |
 
 An Azure Functions timer trigger is an alternative (see the
 [template README](../../deployments/azure/README.md)).
@@ -99,7 +119,18 @@ The registry has a **single writer** at any time. Every job that writes takes a
 PostgreSQL advisory lock; if another job (or a migration) holds it, the new run stops
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
+
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** Once the migration has run, nothing else is manual:
+`indicators` ingests the enabled sources every 4 hours and `publish` approves eligible
+intelligence and publishes the four `haidr-*` collections every hour. Only the publish
+job receives the TAXII writer settings (`taxiiApiRootUrl`, `taxiiDiscoveryUrl`) and the
+writer password from Key Vault.
+To check: `az containerapp job execution list -n haidrtix-job-publish` (the job's log
+in Log Analytics ends with `publish: success`), then count each collection with a
+reader account.
+See [Check the feed](../DEPLOYMENT.md#check-the-feed) for the commands.
 
 ## 5. API and dashboard behind HTTPS
 
@@ -124,8 +155,10 @@ production.
 
 Run the OpenTAXII image from `deployments/docker/opentaxii` as a second container app
 with external HTTPS ingress, or use any TAXII 2.1 server you already operate. Create two
-accounts: a **writer** for HAIDR-TIX and a **reader** for each consumer. Then publish to
-staging only:
+accounts: a **writer** for HAIDR-TIX and a **reader** for each consumer, and pass the
+server's HTTPS API root as `taxiiApiRootUrl`. The hourly `publish` job publishes the four `haidr-*` collections to that server
+automatically (see Scheduled jobs). The private `staging` collection is for manual
+tests from an operator workstation with the writer credentials:
 
 ```bash
 haidr-tix publish --collection staging --dry-run

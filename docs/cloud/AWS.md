@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on AWS
 
-> **Integration-test status:** not integration-tested. `deployments/aws/*.tf` has been reviewed but `terraform validate`, `plan` and `apply` have not been run by the project.
+> **Integration-test status:** not integration-tested. `deployments/aws/*.tf` passes `terraform fmt`, `terraform validate` and tflint (checked on every commit by the `deploy-templates` CI job); `plan` and `apply` have not been run by the project.
 
 > **Cost:** this creates paid resources: RDS for PostgreSQL, Fargate tasks, CloudWatch
 > logs and alarms, Secrets Manager secrets, an internal ALB (optional) and, in your VPC,
@@ -60,14 +60,20 @@ cd deployments/aws
 terraform init
 terraform plan -out tfplan -var region=<REGION> -var image=<IMAGE> -var vpc_id=<VPC_ID> \
   -var 'private_subnet_ids=["<SUBNET_ID_A>","<SUBNET_ID_B>"]' \
-  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/ -var create_api_service=true
+  -var taxii_discovery_url=https://<TAXII_HOST>/taxii2/ \
+  -var taxii_api_root_url=https://<TAXII_HOST>/taxii2/<API_ROOT_ID>/ -var create_api_service=true \
+  -var api_certificate_arn=<ACM_CERTIFICATE_ARN>
 terraform apply tfplan
 ```
 
 ## 3. Database
 
 RDS for PostgreSQL 16 is private, encrypted, keeps 14 days of automated backups and has
-deletion protection. Apply migrations once, and again before every upgrade:
+deletion protection. The tasks connect with `sslmode=require`: encrypted, but the server
+is not authenticated, because the RDS CA bundle is not in the image's system CA store.
+To verify it, build a derived image that contains the RDS `global-bundle.pem` and set
+`database_sslmode = "verify-full"` and `database_sslrootcert` to its path. Apply
+migrations once, and again before every upgrade:
 
 ```bash
 aws ecs run-task --cluster haidr-tix --launch-type FARGATE \
@@ -84,21 +90,34 @@ retries (`schedules` variable):
 |---|---|---|
 | `indicators` | every 4 hours at :05 | `haidr-tix scheduler run-once --job indicators` |
 | `rules` | daily 03:20 | `haidr-tix scheduler run-once --job rules` |
+| `publish` | hourly at :25 | `haidr-tix scheduler run-once --job publish`: auto-approval, then publication of the four `haidr-*` collections to TAXII (idempotent) |
 | `expire` | every 4 hours at :35 | `haidr-tix scheduler run-once --job expire` |
-| `rescore` | daily 02:50 | `haidr-tix rescore`: recency decay, policy and exclusion changes take effect only when it runs |
-| `audit-verify` | daily 05:50 | `haidr-tix audit verify`: checks the hash-chained audit log (read-only) |
+| `rescore` | daily 02:50 | `haidr-tix scheduler run-once --job rescore`: recency decay, policy and exclusion changes take effect only when it runs |
+| `audit-verify` | daily 05:50 | `haidr-tix scheduler run-once --job audit-verify`: checks the hash-chained audit log (read-only) |
 
 The registry has a **single writer** at any time. Every job that writes takes a
 PostgreSQL advisory lock; if another job (or a migration) holds it, the new run stops
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
+
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** Once the migration has run, nothing else is manual:
+`indicators` ingests the enabled sources every 4 hours and `publish` approves eligible
+intelligence and publishes the four `haidr-*` collections every hour. Only the publish
+task definition receives the TAXII writer settings (`taxii_api_root_url`,
+`taxii_writer_username`) and the writer password from Secrets Manager.
+To check: the publish task's CloudWatch log ends with `publish: success`; then count
+each collection with a reader account.
+See [Check the feed](../DEPLOYMENT.md#check-the-feed) for the commands.
 
 ## 5. API and dashboard behind HTTPS
 
 With `create_api_service=true` the API runs as a Fargate service behind an **internal**
-ALB. To reach it from outside, add an HTTPS listener with an ACM certificate (or put
-CloudFront in front) and attach an **AWS WAF** web ACL:
+ALB that serves HTTPS only (`api_certificate_arn`, an ACM certificate for the DNS name you
+point at the ALB; port 80 redirects to 443). The API trusts `X-Forwarded-For` from the
+VPC range only, where the ALB nodes are. To reach it from outside, put CloudFront or a
+public ALB in front and attach an **AWS WAF** web ACL:
 
 | Path | Who may reach it |
 |---|---|
@@ -116,8 +135,10 @@ set of your offices or VPN, or keep the ALB internal and reach it through your V
 
 Run the OpenTAXII image from `deployments/docker/opentaxii` as another ECS service behind
 a public HTTPS ALB with AWS WAF, or use any TAXII 2.1 server you already operate. Create a
-**writer** account for HAIDR-TIX and a **reader** for each consumer, then publish to
-staging only:
+**writer** account for HAIDR-TIX and a **reader** for each consumer, and set
+`taxii_api_root_url` to the server's HTTPS API root. The hourly `publish` job publishes the four `haidr-*` collections to that server
+automatically (see Scheduled jobs). The private `staging` collection is for manual
+tests from an operator workstation with the writer credentials:
 
 ```bash
 haidr-tix publish --collection staging --dry-run

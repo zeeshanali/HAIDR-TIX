@@ -9,10 +9,11 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["api:8000"]
-    # If the API protects /metrics, configure credentials here, e.g.:
-    # authorization:
-    #   type: Bearer
-    #   credentials_file: /etc/prometheus/haidr-tix-metrics.key
+    # /metrics requires a reader API key: HAIDR_TIX_METRICS_API_KEY in .env, written to
+    # this file when the container starts. Caddy never exposes /metrics publicly.
+    authorization:
+      type: Bearer
+      credentials_file: /run/prometheus/metrics-api-key
 
   # Batch jobs and the worker write a textfile (HAIDR_TIX_METRICS_TEXTFILE)
   # exposed by node-exporter's textfile collector.

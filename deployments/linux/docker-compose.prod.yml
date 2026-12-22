@@ -7,8 +7,21 @@
 # - Caddy listens on 80/443 on all interfaces with a public ACME certificate for
 #   HAIDR_TIX_SITE_ADDRESS (set a real DNS name in .env), using Caddyfile.prod
 # - images are referenced by version tag (set HAIDR_TIX_IMAGE)
+# - the worker publishes to OpenTAXII over HTTPS through Caddy, every hour; inside the
+#   stack the site name resolves to Caddy's backend address, so the publish requests
+#   come from OpenTAXII's fixed backend address, the only source (besides the admin
+#   allow-list) that Caddyfile.prod accepts TAXII writes from
+# - HSTS without "preload" unless you set HAIDR_TIX_HSTS (see Caddyfile.prod)
 # - the demo profile must not be used
 # Status: not integration-tested on a public host (validated with `docker compose config`).
+
+# TAXII writer settings in production: OpenTAXII is reached over HTTPS through Caddy
+# (public certificate); plain HTTP is refused by the application in production.
+x-taxii-writer-prod: &taxii-writer-prod
+  HAIDR_TIX_ENVIRONMENT: production
+  HAIDR_TIX_TAXII_DISCOVERY_URL: https://${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}/taxii2/
+  HAIDR_TIX_TAXII_API_ROOT_URL: https://${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}/taxii2/b75be7c3-b4a6-5cdc-acc8-e7a988fcb29b/
+  HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: "false"
 
 services:
   migrate:
@@ -18,18 +31,16 @@ services:
     environment:
       HAIDR_TIX_ENVIRONMENT: production
   worker:
-    environment:
-      HAIDR_TIX_ENVIRONMENT: production
-  maintenance:
-    environment:
-      HAIDR_TIX_ENVIRONMENT: production
+    # Publishes every hour to https://<site>/taxii2/ (see x-taxii-writer-prod).
+    environment: *taxii-writer-prod
+  opentaxii:
+    # The worker and publisher share this container's network namespace and hosts file:
+    # resolve the public site name to Caddy's fixed backend address (no hairpin through
+    # the host's public IP; the certificate still matches the name).
+    extra_hosts:
+      - "${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}:${HAIDR_TIX_PROXY_IP:-10.231.47.10}"
   publisher:
-    # In production the publisher reaches OpenTAXII over HTTPS through Caddy (public
-    # certificate); plain HTTP is refused by the application.
-    environment:
-      HAIDR_TIX_ENVIRONMENT: production
-      HAIDR_TIX_TAXII_DISCOVERY_URL: https://${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}/taxii2/
-      HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: "false"
+    environment: *taxii-writer-prod
   caddy:
     ports: !override
       - "80:80"
@@ -42,3 +53,4 @@ services:
       HAIDR_TIX_SITE_ADDRESS: ${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}
       HAIDR_TIX_ADMIN_ALLOWLIST: ${HAIDR_TIX_ADMIN_ALLOWLIST:?set admin source CIDRs (space separated)}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}
+      HAIDR_TIX_HSTS: ${HAIDR_TIX_HSTS:-max-age=63072000; includeSubDomains}

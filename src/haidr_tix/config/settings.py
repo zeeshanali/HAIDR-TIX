@@ -30,6 +30,8 @@ class Settings(BaseSettings):
         env_nested_delimiter="__",
         extra="ignore",
         validate_default=True,
+        # An empty variable means "not set" (Compose passes optional ones as "").
+        env_ignore_empty=True,
         # Validation errors must never echo the input: it holds every secret setting.
         hide_input_in_errors=True,
     )

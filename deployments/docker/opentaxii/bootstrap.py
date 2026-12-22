@@ -7,7 +7,7 @@ Runs inside the OpenTAXII environment (it imports ``opentaxii``, never
 - the HAIDR API root, with a fixed UUID, as the default API root;
 - the five HAIDR collections with fixed UUIDs and ``alias == name``;
 - a writer account (read + write on every HAIDR collection) and a reader
-  account (read only).
+  account (read only, and never on ``staging``: the reader goes to consumers).
 
 The UUIDs are uuid5 values in the HAIDR-TIX namespace, so every server
 bootstrapped with this script exposes the same collection ids; they equal
@@ -64,6 +64,19 @@ NEVER_PUBLIC = {"staging"}
 WRITER_PASSWORD_ENV = "HAIDR_TAXII_WRITER_PASSWORD"  # noqa: S105 - variable name, not a secret
 READER_PASSWORD_ENV = "HAIDR_TAXII_READER_PASSWORD"  # noqa: S105 - variable name, not a secret
 MIN_PASSWORD_LENGTH = 16
+
+
+def writer_permissions(ids: dict[str, str]) -> dict[str, list[str]]:
+    """Collection id -> permissions for the writer: read and write on every collection."""
+    return {cid: ["read", "write"] for cid in ids.values()}
+
+
+def reader_permissions(ids: dict[str, str]) -> dict[str, list[str]]:
+    """Collection id -> permissions for the reader (consumers such as Microsoft Sentinel).
+
+    Never-public collections (staging) are writer-only.
+    """
+    return {cid: ["read"] for name, cid in ids.items() if name not in NEVER_PUBLIC}
 
 
 def api_root_id() -> uuid.UUID:
@@ -172,7 +185,7 @@ def bootstrap(argv: list[str] | None = None) -> dict[str, object]:
                     id=None,
                     username=args.writer,
                     is_admin=False,
-                    permissions={c: ["read", "write"] for c in ids.values()},
+                    permissions=writer_permissions(ids),
                 ),
                 password=writer_password,
             )
@@ -181,7 +194,7 @@ def bootstrap(argv: list[str] | None = None) -> dict[str, object]:
                     id=None,
                     username=args.reader,
                     is_admin=False,
-                    permissions={c: ["read"] for c in ids.values()},
+                    permissions=reader_permissions(ids),
                 ),
                 password=reader_password,
             )

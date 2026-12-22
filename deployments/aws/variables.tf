@@ -27,13 +27,25 @@ variable "private_subnet_ids" {
 
 variable "taxii_discovery_url" {
   type        = string
-  description = "TAXII 2.1 discovery URL to publish to (empty disables publication)."
+  description = "TAXII 2.1 discovery URL (HTTPS), e.g. https://taxii.example.org/taxii2/."
   default     = ""
+}
+
+variable "taxii_api_root_url" {
+  type        = string
+  description = "TAXII API root URL (HTTPS) the hourly publish job writes to, e.g. https://taxii.example.org/taxii2/<api-root-id>/. Empty: the job still auto-approves but skips publication."
+  default     = ""
+}
+
+variable "taxii_writer_username" {
+  type        = string
+  description = "TAXII writer account name (write access to the haidr-* collections)."
+  default     = "haidr-publisher"
 }
 
 variable "taxii_writer_password" {
   type        = string
-  description = "TAXII writer password (stored in Secrets Manager)."
+  description = "TAXII writer password (stored in Secrets Manager; injected into the publish task only)."
   default     = ""
   sensitive   = true
 }
@@ -44,6 +56,7 @@ variable "schedules" {
   default = {
     indicators     = "cron(5 */4 * * ? *)"
     rules          = "cron(20 3 * * ? *)"
+    publish        = "cron(25 * * * ? *)"
     expire         = "cron(35 1/4 * * ? *)"
     rescore        = "cron(50 2 * * ? *)"
     "audit-verify" = "cron(50 5 * * ? *)"
@@ -59,6 +72,28 @@ variable "create_api_service" {
   type        = bool
   description = "Run the API as an ECS service behind an internal ALB."
   default     = false
+}
+
+variable "api_certificate_arn" {
+  type        = string
+  description = "ACM certificate ARN for the API's HTTPS listener (required when create_api_service = true)."
+  default     = ""
+}
+
+variable "database_sslmode" {
+  type        = string
+  description = "libpq sslmode for the RDS connection. verify-full also needs database_sslrootcert: the RDS CA bundle is not in the image's system CA store."
+  default     = "require"
+  validation {
+    condition     = contains(["require", "verify-ca", "verify-full"], var.database_sslmode)
+    error_message = "database_sslmode must be require, verify-ca or verify-full."
+  }
+}
+
+variable "database_sslrootcert" {
+  type        = string
+  description = "Path, inside the image, of the RDS CA bundle (global-bundle.pem) for verify-ca / verify-full. Empty: none."
+  default     = ""
 }
 
 variable "log_retention_days" {

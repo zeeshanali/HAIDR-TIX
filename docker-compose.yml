@@ -1,29 +1,49 @@
 # HAIDR-TIX local stack (deployment Option A: local development).
 #
-#   cp .env.example .env        # then set every value marked CHANGE-ME
+#   scripts/init-env.sh                 # writes .env with a random secret for every CHANGE-ME
 #   docker compose up -d --build
 #   open https://localhost:8443/admin   (Caddy internal CA; trust it or accept the warning)
 #
 # Only Caddy publishes a port, and it binds to 127.0.0.1 by default. PostgreSQL,
 # the API, the worker and OpenTAXII are reachable only on the internal "backend"
 # network. Optional profiles:
-#   --profile monitoring   Prometheus + Grafana + node-exporter (textfile metrics)
+#   --profile monitoring   Prometheus + Grafana + node-exporter (textfile metrics); needs
+#                          HAIDR_TIX_METRICS_API_KEY, a reader API key for the API's /metrics
 #   --profile demo         one-shot synthetic fixture demonstration (never publishes publicly)
-#   --profile tools        "publisher": one-shot publication to the staging TAXII server
+#   --profile tools        "publisher": manual one-off TAXII commands (dry runs, reconcile)
+#
+# The feed fills itself: the worker ingests every 4 h, then approves eligible
+# intelligence and publishes the four haidr-* collections to the bundled OpenTAXII
+# every hour (plus daily rescore and audit-chain verification).
+#
+# Secrets: .env is used only for ${...} interpolation below; it is NOT passed to the
+# containers. Each service receives just the variables listed in its `environment:`
+# (the internet-facing API never sees the TAXII, OpenTAXII or Grafana secrets). To give
+# a container another setting (for example a source credential named in
+# config/sources.yaml, or HAIDR_TIX_TAXII_TOKEN), add it to that service's
+# `environment:` in a docker-compose.override.yml.
 #
 # Status: validated with `docker compose config`; see docs/DEPLOYMENT.md for the
 # smoke-test status of each service.
 
 name: haidr-tix
 
+# TAXII writer settings for the services that publish (worker, publisher). They share
+# OpenTAXII's network namespace, so the bundled server is http://localhost:9000; plain
+# HTTP is accepted only for localhost and only outside production. The production
+# override (deployments/linux/docker-compose.prod.yml) switches to HTTPS through Caddy.
+x-taxii-writer: &taxii-writer
+  HAIDR_TIX_TAXII_DISCOVERY_URL: ${HAIDR_TIX_PUBLISH_DISCOVERY_URL:-http://localhost:9000/taxii2/}
+  HAIDR_TIX_TAXII_API_ROOT_URL: ${HAIDR_TIX_PUBLISH_API_ROOT_URL:-http://localhost:9000/taxii2/b75be7c3-b4a6-5cdc-acc8-e7a988fcb29b/}
+  HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: ${HAIDR_TIX_PUBLISH_ALLOW_INSECURE_LOCALHOST:-true}
+  HAIDR_TIX_TAXII_USERNAME: ${TAXII_WRITER_USERNAME:-haidr-publisher}
+  HAIDR_TIX_TAXII_PASSWORD: ${TAXII_WRITER_PASSWORD:?set TAXII_WRITER_PASSWORD in .env}
+
 x-app: &app
   image: ${HAIDR_TIX_IMAGE:-haidr-tix:local}
   build:
     context: .
     dockerfile: Dockerfile
-  env_file:
-    - path: .env
-      required: false
   environment: &app-env
     HAIDR_TIX_ENVIRONMENT: ${HAIDR_TIX_ENVIRONMENT:-development}
     HAIDR_TIX_DATABASE_URL: postgresql+psycopg://haidr_tix:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/haidr_tix
@@ -32,11 +52,12 @@ x-app: &app
     HAIDR_TIX_LOG_JSON: "true"
     HAIDR_TIX_LOG_LEVEL: ${HAIDR_TIX_LOG_LEVEL:-INFO}
     HAIDR_TIX_METRICS_TEXTFILE: /var/lib/haidr-tix/metrics/haidr_tix.prom
-    # TAXII publication runs only in the "publisher" tool service below.
   volumes:
     - haidr-data:/var/lib/haidr-tix
-  networks:
-    - backend
+    # Live configuration from the checkout (read-only): edit config/sources.yaml, or add
+    # feeds with `haidr-tix source add` / files in config/sources.d/, without rebuilding.
+    - ./config:/app/config:ro
+  # No `networks` here: the worker uses network_mode instead (the two are exclusive).
   read_only: true
   tmpfs:
     - /tmp:size=64m
@@ -44,6 +65,8 @@ x-app: &app
     - no-new-privileges:true
   cap_drop:
     - ALL
+  mem_limit: 1g
+  pids_limit: 256
   restart: unless-stopped
   logging:
     driver: json-file
@@ -53,7 +76,19 @@ x-app: &app
 
 services:
   postgres:
-    image: postgres:16.16-alpine
+    image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    # Refuse to initialise with an empty or placeholder password (an unedited copy of
+    # .env.example), then hand over to the image's own entrypoint.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        case "$${POSTGRES_PASSWORD:-}" in
+          "" | *CHANGE-ME*) echo "POSTGRES_PASSWORD is empty or a placeholder: run scripts/init-env.sh" >&2; exit 64 ;;
+        esac
+        exec docker-entrypoint.sh "$$@"
+      - postgres-guard
+    command: ["postgres"]
     environment:
       POSTGRES_DB: haidr_tix
       POSTGRES_USER: haidr_tix
@@ -67,16 +102,31 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    # The image's "postgres" user (uid 70) owns the data volume, so no capabilities are
+    # needed; the socket directory and /tmp are tmpfs on a read-only root.
+    user: "70:70"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /var/run/postgresql:size=1m
+    shm_size: 128m
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    pids_limit: 512
     restart: unless-stopped
 
   migrate:
     <<: *app
     command: ["db", "upgrade"]
+    networks:
+      - backend
     environment:
       <<: *app-env
       HAIDR_TIX_HEALTHCHECK_URL: "none"
+    mem_limit: 512m
     depends_on:
       postgres:
         condition: service_healthy
@@ -85,10 +135,14 @@ services:
   api:
     <<: *app
     command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    networks:
+      - backend
     environment:
       <<: *app-env
       HAIDR_TIX_API_KEYS_FILE: ${HAIDR_TIX_API_KEYS_FILE:-/var/lib/haidr-tix/api-keys.yaml}
       HAIDR_TIX_SESSION_SECRET: ${HAIDR_TIX_SESSION_SECRET:-}
+      # Trust X-Forwarded-For only from Caddy, so login throttling sees the real client.
+      FORWARDED_ALLOW_IPS: ${HAIDR_TIX_PROXY_IP:-10.231.47.10}
     expose:
       - "8000"
     depends_on:
@@ -102,44 +156,35 @@ services:
       retries: 3
 
   worker:
+    # `scheduler run`: ingest (every 4 h), auto-approve and publish to TAXII (hourly),
+    # expire, rescore and audit-chain verification (daily), source health. Exit code 75
+    # from a job means another writer held the lock; the next pass catches up.
     <<: *app
     command: ["scheduler", "run"]
+    # Shares OpenTAXII's network namespace (see x-taxii-writer). PostgreSQL and the
+    # approved sources are still reachable through OpenTAXII's "backend" network.
+    network_mode: "service:opentaxii"
     environment:
-      <<: *app-env
+      <<: [*app-env, *taxii-writer]
       HAIDR_TIX_HEALTHCHECK_URL: "none"
+      # Optional. Empty means the built-in default (the four public haidr-* collections);
+      # set HAIDR_TIX_PUBLISH_COLLECTIONS=[] in .env to approve without publishing.
+      HAIDR_TIX_PUBLISH_COLLECTIONS: ${HAIDR_TIX_PUBLISH_COLLECTIONS:-}
+      # Optional, raises GitHub API rate limits for the sources that use it.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    mem_limit: 2g
     depends_on:
       migrate:
         condition: service_completed_successfully
-
-  maintenance:
-    # Daily `haidr-tix rescore` (recency decay and policy/exclusion changes take effect
-    # only when it runs) and `haidr-tix audit verify` (hash-chain check). Exit code 75
-    # means another writer held the lock; the next run catches up.
-    <<: *app
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        while :; do
-          haidr-tix rescore; rc=$$?
-          if [ $$rc -ne 0 ] && [ $$rc -ne 75 ]; then echo "maintenance: rescore failed (exit $$rc)" >&2; fi
-          haidr-tix audit verify || echo "maintenance: AUDIT CHAIN VERIFICATION FAILED" >&2
-          sleep 86400
-        done
-    environment:
-      <<: *app-env
-      HAIDR_TIX_HEALTHCHECK_URL: "none"
-    depends_on:
-      migrate:
-        condition: service_completed_successfully
+      opentaxii:
+        condition: service_healthy
+        restart: true
 
   opentaxii:
     # Staging TAXII 2.1 server (misp-opentaxii), built from deployments/docker/opentaxii.
     build:
       context: deployments/docker/opentaxii
     image: haidr-tix-opentaxii:local
-    env_file:
-      - path: .env
-        required: false
     environment:
       OPENTAXII_AUTH_SECRET: ${OPENTAXII_AUTH_SECRET:?set OPENTAXII_AUTH_SECRET in .env}
       TAXII_WRITER_USERNAME: ${TAXII_WRITER_USERNAME:-haidr-publisher}
@@ -149,11 +194,21 @@ services:
     volumes:
       - opentaxii-data:/data
     networks:
-      - backend
+      backend:
+        # Fixed: the worker publishes from this address (it shares this network
+        # namespace), and Caddyfile.prod accepts TAXII writes from it only.
+        ipv4_address: ${HAIDR_TIX_OPENTAXII_IP:-10.231.47.11}
     expose:
       - "9000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    pids_limit: 256
     restart: unless-stopped
 
   caddy:
@@ -164,6 +219,7 @@ services:
     image: haidr-tix-caddy:local
     environment:
       HAIDR_TIX_SITE_ADDRESS: ${HAIDR_TIX_SITE_ADDRESS:-localhost}
+      HAIDR_TIX_OPENTAXII_IP: ${HAIDR_TIX_OPENTAXII_IP:-10.231.47.11}
     ports:
       - "${HAIDR_TIX_BIND_ADDRESS:-127.0.0.1}:${HAIDR_TIX_HTTPS_PORT:-8443}:443"
     volumes:
@@ -171,32 +227,71 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     networks:
-      - backend
+      backend:
+        # Fixed, so the API can trust X-Forwarded-For from this address only.
+        ipv4_address: ${HAIDR_TIX_PROXY_IP:-10.231.47.10}
     depends_on:
       api:
         condition: service_healthy
+    # Runs as uid 10001 with no capabilities; this sysctl lets it bind 80 and 443.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    pids_limit: 256
     restart: unless-stopped
 
   # ------------------------------------------------------------ monitoring
   prometheus:
     profiles: ["monitoring"]
-    image: prom/prometheus:v3.17.0
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
+    # A reader API key for the API's /metrics (create one with
+    # `docker compose run --rm api api-keys create --name prometheus --role reader
+    #  --file /var/lib/haidr-tix/api-keys.yaml`, set HAIDR_TIX_METRICS_API_KEY in .env and
+    #  `docker compose restart api`: the API reads its key file at start-up).
+    # Written to a 0600 file on a tmpfs (a compose secret cannot be mounted into a
+    # read-only container); refuses to start without it.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - 'case "$${HAIDR_TIX_METRICS_API_KEY:-}" in
+          "" | *CHANGE-ME*) echo "HAIDR_TIX_METRICS_API_KEY is empty: create a reader API key and set it in .env" >&2; exit 64 ;;
+        esac;
+        umask 077; printf %s "$$HAIDR_TIX_METRICS_API_KEY" > /run/prometheus/metrics-api-key;
+        unset HAIDR_TIX_METRICS_API_KEY; exec /bin/prometheus "$$@"'
+      - prometheus-key
+    environment:
+      HAIDR_TIX_METRICS_API_KEY: ${HAIDR_TIX_METRICS_API_KEY:-}
     volumes:
       - ./deployments/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     networks:
       - backend
+    read_only: true
+    tmpfs:
+      - /run/prometheus:uid=65534,gid=65534,mode=0700
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    pids_limit: 256
     restart: unless-stopped
 
   node-exporter:
     # Only the textfile collector: exposes metrics written by batch jobs and the worker.
     profiles: ["monitoring"]
-    image: prom/node-exporter:v1.13.1
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     command:
       - --collector.disable-defaults
       - --collector.textfile
@@ -205,11 +300,29 @@ services:
       - haidr-data:/var/lib/haidr-tix:ro
     networks:
       - backend
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 128m
+    pids_limit: 64
     restart: unless-stopped
 
   grafana:
     profiles: ["monitoring"]
-    image: grafana/grafana:12.4.17
+    image: grafana/grafana:12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
+    # Refuse to start with an empty or placeholder admin password, then run the image's
+    # own entrypoint.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        case "$${GF_SECURITY_ADMIN_PASSWORD:-}" in
+          "" | *CHANGE-ME*) echo "GRAFANA_ADMIN_PASSWORD is empty or a placeholder: run scripts/init-env.sh" >&2; exit 64 ;;
+        esac
+        exec /run.sh "$$@"
+      - grafana-guard
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
       GF_USERS_ALLOW_SIGN_UP: "false"
@@ -222,28 +335,30 @@ services:
       - grafana-data:/var/lib/grafana
     networks:
       - backend
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /var/log/grafana:size=16m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    pids_limit: 256
     restart: unless-stopped
 
   # ------------------------------------------------------------- publisher
-  # One-shot publication to the local staging TAXII server:
-  #   docker compose run --rm publisher publish --collection staging --dry-run
-  # It shares OpenTAXII's network namespace, so the server is reachable as
-  # http://localhost:9000 (plain HTTP is accepted only for localhost, and only outside
-  # production). The production override switches it to HTTPS through Caddy.
+  # Optional manual tool; the worker already publishes every hour. Examples:
+  #   docker compose --profile tools run --rm publisher publish --collection haidr-agentic-indicators --dry-run
+  #   docker compose --profile tools run --rm publisher publish reconcile
+  # Same TAXII writer settings as the worker (see x-taxii-writer).
   publisher:
     profiles: ["tools"]
     image: ${HAIDR_TIX_IMAGE:-haidr-tix:local}
     network_mode: "service:opentaxii"
-    env_file:
-      - path: .env
-        required: false
     environment:
-      <<: *app-env
+      <<: [*app-env, *taxii-writer]
       HAIDR_TIX_HEALTHCHECK_URL: "none"
-      HAIDR_TIX_TAXII_DISCOVERY_URL: ${HAIDR_TIX_PUBLISH_DISCOVERY_URL:-http://localhost:9000/taxii2/}
-      HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: ${HAIDR_TIX_PUBLISH_ALLOW_INSECURE_LOCALHOST:-true}
-      HAIDR_TIX_TAXII_USERNAME: ${TAXII_WRITER_USERNAME:-haidr-publisher}
-      HAIDR_TIX_TAXII_PASSWORD: ${TAXII_WRITER_PASSWORD:?set TAXII_WRITER_PASSWORD in .env}
     volumes:
       - haidr-data:/var/lib/haidr-tix
     read_only: true
@@ -253,10 +368,12 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    mem_limit: 1g
+    pids_limit: 256
     command: ["publish", "--help"]
     depends_on:
       opentaxii:
-        condition: service_started
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     restart: "no"
@@ -267,6 +384,8 @@ services:
     # Writes to its own data volume and never publishes to a public collection.
     profiles: ["demo"]
     <<: *app
+    networks:
+      - backend
     entrypoint: ["/bin/bash", "/demo/demo.sh", "--in-container"]
     environment:
       HAIDR_TIX_ENVIRONMENT: development
@@ -284,6 +403,12 @@ services:
 networks:
   backend:
     driver: bridge
+    # Fixed so that Caddy and OpenTAXII have known addresses (HAIDR_TIX_PROXY_IP and
+    # HAIDR_TIX_OPENTAXII_IP must be inside it). Change all three in .env if this range
+    # is already used on your host or network.
+    ipam:
+      config:
+        - subnet: ${HAIDR_TIX_BACKEND_SUBNET:-10.231.47.0/24}
 
 volumes:
   pg-data:

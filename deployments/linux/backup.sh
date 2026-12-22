@@ -13,6 +13,34 @@
 # backups encrypted and off-host (e.g. restic/borg to object storage).
 set -euo pipefail
 
+# Throwaway helper image for the data volume, pinned by digest.
+HELPER_IMAGE=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+
+# Split HAIDR_TIX_DATABASE_URL into a libpq URL without the password (PG_URL, safe on a
+# command line) and PGPASSWORD (exported to the environment only): command lines are
+# visible to every local user through ps and /proc, a process environment is not.
+pg_connection_from_env() {
+  local parts
+  parts=$("${HAIDR_TIX_PYTHON:-python3}" -I - <<'PY'
+import os
+from urllib.parse import unquote, urlsplit, urlunsplit
+
+url = urlsplit(os.environ["HAIDR_TIX_DATABASE_URL"].replace("postgresql+psycopg:", "postgresql:", 1))
+host = url.hostname or ""
+netloc = f"[{host}]" if ":" in host else host
+if url.port:
+    netloc += f":{url.port}"
+if url.username:
+    netloc = f"{url.username}@{netloc}"
+print(urlunsplit((url.scheme, netloc, url.path, url.query, "")))
+print(unquote(url.password or ""), end="")
+PY
+  )
+  PG_URL=${parts%%$'\n'*}
+  PGPASSWORD=${parts#*$'\n'}
+  export PGPASSWORD
+}
+
 MODE=compose
 DEST=${HAIDR_TIX_BACKUP_DIR:-/var/backups/haidr-tix}
 RETENTION_DAYS=${HAIDR_TIX_BACKUP_RETENTION_DAYS:-14}
@@ -39,13 +67,13 @@ case "$MODE" in
     docker compose exec -T postgres pg_dump -U haidr_tix -d haidr_tix --format=custom --no-owner \
       > "$OUT/db.dump"
     # data volume is mounted read-only into a throwaway container to tar it
-    docker run --rm -v haidr-tix_haidr-data:/data:ro -v "$OUT":/backup alpine:3.22 \
+    docker run --rm -v haidr-tix_haidr-data:/data:ro -v "$OUT":/backup "$HELPER_IMAGE" \
       tar -C /data -czf /backup/data.tar.gz .
     ;;
   native)
     : "${HAIDR_TIX_DATABASE_URL:?HAIDR_TIX_DATABASE_URL must be set}"
     : "${HAIDR_TIX_DATA_DIR:?HAIDR_TIX_DATA_DIR must be set}"
-    PG_URL=${HAIDR_TIX_DATABASE_URL/postgresql+psycopg:/postgresql:}
+    pg_connection_from_env
     pg_dump --format=custom --no-owner --dbname="$PG_URL" > "$OUT/db.dump"
     tar -C "$HAIDR_TIX_DATA_DIR" -czf "$OUT/data.tar.gz" .
     ;;

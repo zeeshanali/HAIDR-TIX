@@ -11,7 +11,8 @@
 #
 # See README.md for bootstrap, TLS and PostgreSQL.
 
-FROM python:3.12-slim-bookworm
+# Pinned by digest (multi-arch index); Dependabot proposes updates.
+FROM python:3.12.16-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -30,13 +31,14 @@ RUN python -m pip install --require-hashes --no-deps -r /opt/opentaxii/requireme
 COPY --chmod=0644 opentaxii.yml /opt/opentaxii/opentaxii.yml
 COPY --chmod=0755 bootstrap.py bootstrap.sh entrypoint.sh /opt/opentaxii/
 
-USER opentaxii:opentaxii
+# Numeric so that Kubernetes runAsNonRoot can verify it.
+USER 10001:10001
 WORKDIR /data
 VOLUME ["/data"]
 EXPOSE 9000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9000/management/health', timeout=4).status == 200 else 1)"
+  CMD ["python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:9000/management/health', timeout=4).status == 200 else 1)"]
 
 # Inside the container the server listens on all interfaces; publish the port on
 # 127.0.0.1 only (docker run -p 127.0.0.1:9000:9000) and put a TLS proxy in front

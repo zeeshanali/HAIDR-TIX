@@ -12,5 +12,6 @@ output "migrate_task_definition" {
 }
 
 output "api_internal_url" {
-  value = var.create_api_service ? "http://${aws_lb.api[0].dns_name}" : null
+  # Point a DNS name covered by api_certificate_arn at this ALB and use that name.
+  value = var.create_api_service ? "https://${aws_lb.api[0].dns_name}" : null
 }

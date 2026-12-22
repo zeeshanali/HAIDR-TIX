@@ -1,5 +1,6 @@
 # HAIDR-TIX on Google Cloud (deployment Option E).
-# STATUS: NOT integration-tested; `terraform validate` has not been run by the project.
+# STATUS: `terraform fmt`, `validate` and tflint pass in CI; NOT integration-tested
+# (never applied by the project).
 # Applying creates PAID resources (Cloud SQL, Cloud Run, Cloud Scheduler, Secret Manager).
 terraform {
   required_version = ">= 1.6"

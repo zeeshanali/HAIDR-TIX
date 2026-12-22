@@ -1,7 +1,7 @@
 # Option G: Oracle Cloud Infrastructure (Container Instances + Resource Scheduler)
 
-> **Status: not integration-tested.** The project has not run `terraform validate`,
-> `plan` or `apply` against an OCI tenancy. Resource arguments follow the OCI Terraform
+> **Status: not integration-tested.** `terraform fmt`, `validate` and tflint pass in CI; the
+> project has not run `plan` or `apply` against an OCI tenancy. Resource arguments follow the OCI Terraform
 > provider documentation; check them against the provider version you use.
 >
 > **Cost warning:** this creates **paid** resources: OCI Database with PostgreSQL (billed
@@ -27,12 +27,21 @@ The step-by-step guide is in [docs/cloud/ORACLE.md](../../docs/cloud/ORACLE.md).
 cd deployments/oci
 export TF_VAR_region=<REGION>                       # e.g. eu-frankfurt-1
 export TF_VAR_compartment_ocid=<COMPARTMENT_OCID>   # never commit OCIDs
-export TF_VAR_taxii_password=<STAGING_TAXII_WRITER_PASSWORD>   # optional
+export TF_VAR_taxii_password=<TAXII_WRITER_PASSWORD>
 terraform init
 terraform plan -out tfplan \
-  -var 'taxii_discovery_url=https://<TAXII_HOST>/taxii2/' -var taxii_username=<WRITER_USER>
+  -var 'taxii_discovery_url=https://<TAXII_HOST>/taxii2/' \
+  -var 'taxii_api_root_url=https://<TAXII_HOST>/taxii2/<API_ROOT_ID>/'
 terraform apply tfplan
 ```
+
+The feed fills itself: the `indicators` job ingests the enabled sources every 4 hours
+and the `publish` job approves eligible intelligence and publishes the four `haidr-*`
+collections to `taxii_api_root_url` every hour. Only the publish job's container
+instance gets the TAXII writer settings and password. With the bundled OpenTAXII image
+the API root id is `b75be7c3-b4a6-5cdc-acc8-e7a988fcb29b`. The publish container's log
+(`oci container-instances container retrieve-logs`) ends with `publish: success`. See
+[Check the feed](../../docs/DEPLOYMENT.md#check-the-feed).
 
 Use a remote state backend with encryption and restricted access (for example an OCI
 Object Storage bucket): the state contains the generated database password.
@@ -65,7 +74,8 @@ exit 75 (skipped) and run again on their next schedule.
 - **Single writer.** The PostgreSQL advisory lock is the real guarantee: a job that
   cannot take the lock exits 75, and the container command reports this as success.
 - **Secrets.** The database password, database URL, session secret and TAXII password are
-  stored in OCI Vault and read back at apply time. Container Instances do not resolve
+  stored in OCI Vault and read back at apply time (the TAXII password goes to the publish
+  job's container instance only). Container Instances do not resolve
   Vault references when they start, so the values are also present in the container
   instance configuration: limit `inspect`/`read` on `compute-container-family` to
   operators. For stricter handling, run on OKE with the OCI Secrets Store CSI driver.

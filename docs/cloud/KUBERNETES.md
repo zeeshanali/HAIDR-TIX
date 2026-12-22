@@ -1,6 +1,6 @@
 # Install and use HAIDR-TIX on Kubernetes
 
-> **Integration-test status:** not integration-tested. The kustomize base in `deployments/kubernetes/base/` is parsed and policy-checked by the unit tests (`tests/unit/test_deploy_*.py`) but has not been applied to a cluster by the project.
+> **Integration-test status:** not integration-tested. The kustomize base in `deployments/kubernetes/base/` renders with `kustomize build`, passes strict kubeconform schema validation for Kubernetes 1.33 (checked on every commit by the `deploy-templates` CI job) and is policy-checked by the unit tests (`tests/unit/test_deploy_*.py`), but has not been applied to a cluster by the project.
 
 > **Cost:** depends on your cluster. The base requests about 1 vCPU and 2 GiB of memory
 > in total, plus a PostgreSQL database and two persistent volumes.
@@ -45,11 +45,13 @@ Create secrets out of band. Never commit them; `secret.example.yaml` only shows 
 ```bash
 kubectl create namespace haidr-tix
 kubectl -n haidr-tix create secret generic haidr-tix-secrets --from-env-file=haidr-tix.secrets.env
+kubectl -n haidr-tix create secret generic haidr-tix-taxii-writer --from-env-file=taxii-writer.env
 kubectl -n haidr-tix create secret generic opentaxii-secrets --from-env-file=opentaxii.secrets.env
 ```
 
-`haidr-tix.secrets.env` holds `HAIDR_TIX_DATABASE_URL`, `HAIDR_TIX_TAXII_PASSWORD` and
-`HAIDR_TIX_SESSION_SECRET`. Prefer External Secrets Operator, Sealed Secrets or your
+`haidr-tix.secrets.env` holds `HAIDR_TIX_DATABASE_URL` and `HAIDR_TIX_SESSION_SECRET`.
+`taxii-writer.env` holds `HAIDR_TIX_TAXII_USERNAME` and `HAIDR_TIX_TAXII_PASSWORD`; only
+the hourly publish CronJob mounts it. Prefer External Secrets Operator, Sealed Secrets or your
 cloud's secrets CSI driver in production. API keys:
 
 ```bash
@@ -77,7 +79,7 @@ egress NetworkPolicy to match your database address. The `haidr-tix-migrate` Job
 
 ## 4. Scheduled jobs
 
-Five CronJobs with `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 600`,
+Six CronJobs with `concurrencyPolicy: Forbid`, `startingDeadlineSeconds: 600`,
 `backoffLimit: 1` and a one-hour deadline. Exit code 75 is mapped to success by the
 container command.
 
@@ -85,15 +87,27 @@ container command.
 |---|---|---|
 | `indicators` | every 4 hours at :05 | `haidr-tix scheduler run-once --job indicators` |
 | `rules` | daily 03:20 | `haidr-tix scheduler run-once --job rules` |
+| `publish` | hourly at :25 | `haidr-tix scheduler run-once --job publish`: auto-approval, then publication of the four `haidr-*` collections to TAXII (idempotent) |
 | `expire` | every 4 hours at :35 | `haidr-tix scheduler run-once --job expire` |
-| `rescore` | daily 02:50 | `haidr-tix rescore`: recency decay, policy and exclusion changes take effect only when it runs |
-| `audit-verify` | daily 05:50 | `haidr-tix audit verify`: checks the hash-chained audit log (read-only) |
+| `rescore` | daily 02:50 | `haidr-tix scheduler run-once --job rescore`: recency decay, policy and exclusion changes take effect only when it runs |
+| `audit-verify` | daily 05:50 | `haidr-tix scheduler run-once --job audit-verify`: checks the hash-chained audit log (read-only) |
 
 The registry has a **single writer** at any time. Every job that writes takes a
 PostgreSQL advisory lock; if another job (or a migration) holds it, the new run stops
 at once with exit code **75** ("skipped") and the next scheduled run picks up the work.
 The templates treat 75 as success, so a skipped run does not raise a failure alert.
+
 Never disable the lock or run two schedulers against the same database without it.
+
+**The feed fills itself.** Once the migration has run, nothing else is manual:
+`indicators` ingests the enabled sources every 4 hours and `publish` approves eligible
+intelligence and publishes the four `haidr-*` collections every hour. Only the
+`haidr-tix-publish` CronJob mounts the `haidr-tix-taxii-writer` secret; the API root is
+`HAIDR_TIX_TAXII_API_ROOT_URL` in the ConfigMap.
+To fill the feed at once: `kubectl -n haidr-tix create job --from=cronjob/haidr-tix-indicators first-ingest`,
+then the same with `haidr-tix-publish`. To check: `kubectl -n haidr-tix logs job/<publish job>`
+ends with `publish: success`; then count each collection with a reader account.
+See [Check the feed](../DEPLOYMENT.md#check-the-feed) for the commands.
 
 ## 5. API and dashboard behind HTTPS
 
@@ -110,16 +124,30 @@ annotation (for example `nginx.ingress.kubernetes.io/whitelist-source-range`):
 | `/metrics` | your monitoring system only (it also requires a reader API key) |
 | `/management/*` (OpenTAXII) | never exposed |
 
+The API trusts `X-Forwarded-For` only from `FORWARDED_ALLOW_IPS` (set in `api.yaml`; the
+base uses `10.0.0.0/8`). Set it to your cluster's pod CIDR, where the ingress controller
+runs, so login throttling sees the real client; never `*`. The `api` NetworkPolicy
+already limits who can connect to the API.
+
 ## Staging TAXII server
 
 The base deploys OpenTAXII with its own volume and secrets. Create a **writer** for
 HAIDR-TIX and a **reader** for each consumer. Expose `/taxii2/` through your ingress
-with TLS and set `HAIDR_TIX_TAXII_DISCOVERY_URL` in your overlay to that HTTPS URL:
-plain HTTP is accepted only for `localhost`, so the in-cluster `http://opentaxii:9000`
-address cannot be used for publication.
+with TLS and set `HAIDR_TIX_TAXII_API_ROOT_URL` and `HAIDR_TIX_TAXII_DISCOVERY_URL` in
+your overlay to those HTTPS URLs: plain HTTP is refused in production, so the in-cluster
+`http://opentaxii:9000` address cannot be used for publication. If the ingress resolves
+to a private address, allow that egress for the jobs in `networkpolicies.yaml`.
 
-Publication is a manual step. Run it as a one-off Job (copy a CronJob's pod template and
-change the command), or from an operator workstation with the writer credentials:
+**Keep TAXII read-only from the internet.** Consumers only need `GET` (and `HEAD`,
+`OPTIONS`); a leaked writer password alone must not be enough to change the collections.
+Serve `/taxii2/` publicly for reads and refuse every other method there (a WAF rule, or
+your ingress controller's method filter), and let the publish CronJob write through a
+second, internal Ingress or one restricted with `whitelist-source-range` to your cluster's
+egress addresses. Point `HAIDR_TIX_TAXII_API_ROOT_URL` at that write path.
+
+The hourly `publish` job publishes the four `haidr-*` collections to that server
+automatically (see Scheduled jobs). The private `staging` collection is for manual
+tests from an operator workstation with the writer credentials:
 
 ```bash
 haidr-tix publish --collection staging --dry-run

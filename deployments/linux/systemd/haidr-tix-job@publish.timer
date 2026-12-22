@@ -1,0 +1,11 @@
+[Unit]
+Description=HAIDR-TIX timer: Auto-approve and publish the haidr-* collections to TAXII (hourly)
+
+[Timer]
+OnCalendar=*-*-* *:25:00
+RandomizedDelaySec=2m
+Persistent=true
+Unit=haidr-tix-job@publish.service
+
+[Install]
+WantedBy=timers.target
