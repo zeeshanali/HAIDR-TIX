@@ -15,21 +15,21 @@ path: /integrations/
 <div class="table-wrap"><table>
 <thead><tr><th>Platform</th><th>How it consumes HAIDR-TIX</th><th>What it gets</th><th>v0.1.0 status</th></tr></thead>
 <tbody>
-<tr><td><strong>Microsoft Sentinel</strong></td><td>Native Threat Intelligence - TAXII connector</td><td>STIX indicators, KQL analytics via Sentinel Repositories</td><td><span class="status dev">primary · in development</span></td></tr>
-<tr><td>Microsoft Defender XDR</td><td>Custom indicator import file (Audit action by default)</td><td>IPs, domains, URLs, file hashes with expiry</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Azure Firewall</td><td>IP Group and application-rule proposals, policy assessment</td><td>IPs and domains; threat-intelligence and IDPS mode report</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Azure WAF</td><td>Custom-rule candidates for Application Gateway and Front Door</td><td>IP and user-agent prefix rules, existing managed rules preserved</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Google Cloud Armor</td><td>Address-group candidates and preview-mode rule proposals</td><td>Separate IPv4 and IPv6 groups</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>AWS WAF</td><td>WAFv2 IP set candidates and Count-mode rules</td><td>Separate IPv4 and IPv6 sets, Regional or CloudFront scope, LockToken-safe updates</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Wazuh</td><td>CDB lists and custom rules</td><td>IP, domain and hash matching validated against synthetic logs</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Splunk</td><td>Lookup files and saved-search templates</td><td>Indicator lookups</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>Elastic Security</td><td>ECS <code>threat.indicator</code> documents</td><td>Indicator match rules</td><td><span class="status dev">review package</span></td></tr>
-<tr><td>MISP</td><td>TAXII / STIX import or MISP feed format</td><td>Indicators with attribution</td><td><span class="status dev">in development</span></td></tr>
-<tr><td>OpenCTI</td><td>TAXII 2.1 feed or STIX bundle import</td><td>Indicators, frameworks and relationships</td><td><span class="status dev">in development</span></td></tr>
-<tr><td>Suricata</td><td>Rules and datasets</td><td>IP, domain and user-agent matching</td><td><span class="status dev">in development</span></td></tr>
-<tr><td>Anything else</td><td>TAXII 2.1, STIX 2.1, REST API, CSV, JSON, plain IP and domain lists</td><td>Portable, standard formats</td><td><span class="status dev">in development</span></td></tr>
+<tr><td><strong>Microsoft Sentinel</strong></td><td>Native Threat Intelligence - TAXII connector</td><td>STIX indicators, KQL analytics via Sentinel Repositories</td><td><span class="status dev">primary · built, awaiting live test</span></td></tr>
+<tr><td>Microsoft Defender XDR</td><td>Custom indicator import file (Audit action by default)</td><td>IPs, domains, URLs, file hashes with expiry</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Azure Firewall</td><td>IP Group and application-rule proposals, policy assessment</td><td>IPs and domains; threat-intelligence and IDPS mode report</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Azure WAF</td><td>Custom-rule candidates for Application Gateway and Front Door</td><td>IP and user-agent prefix rules, existing managed rules preserved</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Google Cloud Armor</td><td>Address-group candidates and preview-mode rule proposals</td><td>Separate IPv4 and IPv6 groups</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>AWS WAF</td><td>WAFv2 IP set candidates and Count-mode rules</td><td>Separate IPv4 and IPv6 sets, Regional or CloudFront scope, LockToken-safe updates</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Wazuh</td><td>CDB lists and custom rules</td><td>IP, domain and hash matching validated against synthetic logs</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Splunk</td><td>Lookup files and saved-search templates</td><td>Indicator lookups</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Elastic Security</td><td>ECS <code>threat.indicator</code> documents</td><td>Indicator match rules</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>MISP</td><td>TAXII / STIX import or MISP feed format</td><td>Indicators with attribution</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>OpenCTI</td><td>TAXII 2.1 feed or STIX bundle import</td><td>Indicators, frameworks and relationships</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Suricata</td><td>Rules and datasets</td><td>IP, domain and user-agent matching</td><td><span class="status dev">review package · mock-tested</span></td></tr>
+<tr><td>Anything else</td><td>TAXII 2.1, STIX 2.1, REST API, CSV, JSON, plain IP and domain lists</td><td>Portable, standard formats</td><td><span class="status dev">review package · mock-tested</span></td></tr>
 </tbody></table></div>
-<p class="note">Statuses will be updated as each adapter passes its tests. The repository's <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/COMPATIBILITY.md">COMPATIBILITY.md</a> records whether each integration is unit-tested, mock-tested, integration-tested or untested, and the platform limits it respects.</p>
+<p class="note">Every adapter is built and passes its tests with synthetic data (<em>mock-tested</em>). None has run against a live platform yet. The repository's <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/COMPATIBILITY.md">COMPATIBILITY.md</a> records whether each integration is unit-tested, mock-tested, integration-tested or untested, and the platform limits it respects.</p>
 </div>
 </section>
 
