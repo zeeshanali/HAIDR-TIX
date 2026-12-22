@@ -1,0 +1,97 @@
+# HAIDR-TIX default policy (packaged). Copy this file, edit it, and point
+# HAIDR_TIX_POLICY_FILE at your copy. Every value here is a starting point for
+# analysts, not proof that anything is malicious.
+version: 1
+
+validation:
+  # Ranges broader than these prefixes are rejected outright (too ambiguous).
+  min_ipv4_prefix: 24
+  min_ipv6_prefix: 48
+  # Exclusion lists (protected / shared infrastructure / generic user agents /
+  # scanners) come from exclusions.yaml, merged with built-in defaults.
+
+confidence:
+  # Tiers: >= high_threshold -> "high" (curated candidate);
+  #        >= contextual_threshold -> "contextual" (hunting / context);
+  #        below -> "quarantine" (analyst review).
+  high_threshold: 80
+  contextual_threshold: 50
+  # Base score = weighted mean of source reliability (Admiralty A-F),
+  # evidence strength (upstream confidence) and recency.
+  weights:
+    reliability: 0.4
+    evidence: 0.4
+    recency: 0.2
+  default_evidence_confidence: 50
+  # +N per additional INDEPENDENT original report (distinct evidence keys).
+  # Feeds repeating the same report count once.
+  corroboration_bonus_per_report: 5
+  corroboration_bonus_max: 15
+  type_adjustments:
+    ipv4-addr: -5        # addresses churn and are often shared
+    ipv6-addr: -5
+    domain-name: 0
+    url: 3
+    file:sha256: 5
+    file:sha512: 5
+    file:sha1: 2
+    file:md5: 0
+    user-agent: -5       # trivially changed by operators
+    stix-pattern: -10    # hunting context, not enforcement
+  flag_penalties:
+    shared_infrastructure: 25
+    generic_user_agent: 40
+    legitimate_scanner: 50
+    non_routable: 40
+    documentation_address: 40
+    reserved_name: 40
+    protected: 60
+    cidr_requires_review: 10
+    complex_pattern: 5
+  benign_type_penalty: 30
+  recency_half_life_days:
+    ipv4-addr: 30
+    ipv6-addr: 30
+    domain-name: 90
+    url: 60
+    file:sha256: 365
+    file:sha512: 365
+    file:sha1: 365
+    file:md5: 365
+    user-agent: 180
+    stix-pattern: 180
+  default_half_life_days: 90
+  recency_step: 0.1        # recency rounded to the nearest 10% step (limits version churn)
+  near_expiry_days: 7
+  near_expiry_penalty: 10
+  approved_bonus: 5
+  false_positive_cap: 10   # analyst marked false positive
+  rejected_cap: 30         # analyst rejected
+
+expiration:
+  # Used when the upstream source gives no valid_until. Counted from the
+  # upstream's own dates (last_seen / modified / valid_from), so re-seeing an
+  # unchanged indicator never moves its expiry.
+  default_validity_days:
+    ipv4-addr: 30
+    ipv6-addr: 30
+    domain-name: 90
+    url: 90
+    file:sha256: 365
+    file:sha512: 365
+    file:sha1: 365
+    file:md5: 365
+    user-agent: 180
+    stix-pattern: 180
+  fallback_validity_days: 90
+  review_interval_days: 90
+
+publication:
+  public_tlps: [clear, green]        # AMBER / RED never reach public collections
+  require_approval: true             # analyst approval before any public publication
+  require_license_review: true       # source licence reviewed and redistribution allowed
+  allow_non_commercial_sources: false
+
+conflicts:
+  confidence_spread: 40              # open a conflict when sources disagree by more
+  detect_framework_disagreement: true

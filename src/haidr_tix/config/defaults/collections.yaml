@@ -1,0 +1,66 @@
+# HAIDR-TIX logical collections (packaged defaults). Point
+# HAIDR_TIX_COLLECTIONS_FILE at your own copy.
+#
+# taxii_collection_id: the UUID of the collection on YOUR TAXII server. It can
+# also be set with HAIDR_TIX_COLLECTION_<NAME>_ID, where <NAME> is the
+# collection name upper-cased with '-' replaced by '_', for example
+# HAIDR_TIX_COLLECTION_HAIDR_AGENTIC_INDICATORS_ID.
+#
+# Public collections only ever read scope "public", require analyst approval,
+# reviewed source licences and TLP:CLEAR/GREEN (see policy.yaml).
+version: 1
+collections:
+  - name: haidr-agentic-indicators
+    title: HAIDR Agentic Threat Indicators
+    description: >-
+      Approved indicators associated with AI-assisted offensive frameworks,
+      confidence tier contextual or high. Suitable for detection and hunting.
+    visibility: public
+    scope: public
+    content: indicators
+    tiers: [high, contextual]
+
+  - name: haidr-curated-high-confidence
+    title: HAIDR High-Confidence Curated Indicators
+    description: >-
+      Approved, high-tier indicators with no protected, shared-infrastructure,
+      generic or reserved flags. The only collection intended for review-gated
+      enforcement proposals.
+    visibility: public
+    scope: public
+    content: indicators
+    tiers: [high]
+    enforcement_only: true
+    observable_types:
+      [ipv4-addr, ipv6-addr, domain-name, url, file:sha256, file:sha512, file:sha1, file:md5, user-agent]
+
+  - name: haidr-behavioral
+    title: HAIDR Behavioral Threat Intelligence
+    description: >-
+      Approved behavioural intelligence: attack patterns, tools, intrusion sets
+      and their relationships. Standard STIX objects only.
+    visibility: public
+    scope: public
+    content: objects
+
+  - name: haidr-emerging-hunting
+    title: HAIDR Emerging Threats for Hunting
+    description: >-
+      Recently first-seen approved indicators (including STIX patterns that are
+      not enforceable) for threat hunting. Not for blocking.
+    visibility: public
+    scope: public
+    content: indicators
+    tiers: [high, contextual]
+    max_age_days: 30
+
+  - name: staging
+    title: HAIDR Staging (private)
+    description: >-
+      Local/staging testing only. Includes pending (unreviewed) public-scope
+      indicators and objects. Never expose this collection publicly.
+    visibility: private
+    scope: public
+    content: mixed
+    tiers: [high, contextual]
+    allow_pending: true

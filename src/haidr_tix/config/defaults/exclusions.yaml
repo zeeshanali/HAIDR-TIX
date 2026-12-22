@@ -1,0 +1,25 @@
+# HAIDR-TIX exclusions (packaged defaults). Point HAIDR_TIX_EXCLUSIONS_FILE at
+# your own copy.
+#
+# mode: extend  -> entries below are ADDED to the built-in lists in
+#                  haidr_tix.validation.rules (public DNS resolvers, cloud
+#                  metadata, major platform domains, CDNs, tunnels, paste and
+#                  webhook services, generic tool user agents, research scanners).
+# mode: replace -> ONLY the entries below are used (not recommended).
+#
+# Effects:
+#   protected_*              -> flag "protected": never eligible for enforcement,
+#                               heavy confidence penalty. Put YOUR OWN egress
+#                               ranges, partners and critical SaaS here.
+#   shared_infrastructure_*  -> flag "shared_infrastructure": never blocked by
+#                               address/domain alone, confidence penalty.
+#   generic_user_agents      -> regexes; flag "generic_user_agent".
+#   scanner_user_agents      -> regexes; flag "legitimate_scanner".
+version: 1
+mode: extend
+protected_networks: []
+protected_domains: []
+shared_infrastructure_networks: []
+shared_infrastructure_domains: []
+generic_user_agents: []
+scanner_user_agents: []
