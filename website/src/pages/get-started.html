@@ -25,19 +25,20 @@ haidr-tix db upgrade              <span class="c-cmt"># create the registry sche
 haidr-tix source list             <span class="c-cmt"># configured sources and licence status</span>
 haidr-tix ingest --all --dry-run  <span class="c-cmt"># fetch and parse, write nothing</span>
 haidr-tix ingest --all
+haidr-tix scheduler run-once --job publish  <span class="c-cmt"># auto-approval; publishes if a TAXII target is set</span>
 haidr-tix status</code></pre>
 </div>
 <div>
 <h2>With Docker Compose</h2>
 <pre><code>git clone https://github.com/zeeshanali/HAIDR-TIX.git
 cd HAIDR-TIX
-cp .env.example .env               <span class="c-cmt"># set your own secrets</span>
-docker compose up -d               <span class="c-cmt"># PostgreSQL, API, worker, OpenTAXII, proxy</span></code></pre>
-<p>The Compose stack runs PostgreSQL, database migrations, the API and dashboard, the scheduled worker, a local OpenTAXII server and an HTTPS reverse proxy. Administration stays on the private network.</p>
-<h3>Then review and publish</h3>
-<pre><code>haidr-tix review list
-haidr-tix export --format stix --collection haidr-agentic-indicators
-haidr-tix publish --collection staging --dry-run</code></pre>
+scripts/init-env.sh                <span class="c-cmt"># .env with a random secret for every CHANGE-ME</span>
+docker compose up -d --build       <span class="c-cmt"># PostgreSQL, API, worker, OpenTAXII, proxy</span></code></pre>
+<p><code>scripts/init-env.sh</code> writes <code>.env</code> with mode 0600 and never prints the secrets. Add <code>--site tix.example.org</code> to set your public host name. The Compose stack runs PostgreSQL, database migrations, the API and dashboard, the scheduled worker, a local OpenTAXII server and an HTTPS reverse proxy. Administration stays on the private network.</p>
+<h3>The feed fills itself</h3>
+<p>On its first pass, which takes a few minutes, the worker fetches the enabled public sources, applies the auto-approval policy and publishes the four public collections to the bundled TAXII server. After that it ingests every four hours and publishes every hour. Give consumers the <code>TAXII_READER_*</code> account from <code>.env</code>.</p>
+<pre><code>docker compose exec api haidr-tix status
+docker compose exec api haidr-tix review list   <span class="c-cmt"># what the policy left for an analyst</span></code></pre>
 </div>
 </div>
 </section>
@@ -73,6 +74,7 @@ haidr-tix publish --collection staging --dry-run</code></pre>
 <li><a href="/sentinel/">Connect Microsoft Sentinel</a></li>
 <li><a href="/integrations/">Generate packages for your WAF, firewall or SIEM</a></li>
 <li><a href="/governance/">Review the publication policy before you share intelligence</a></li>
+<li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/sources/ADDING_FEEDS.md">Add your own feeds</a></li>
 <li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/INSTALL.md">Read the full installation guide</a></li>
 </ul>
 </div>

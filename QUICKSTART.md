@@ -1,9 +1,10 @@
 # HAIDR-TIX quick start (about 10 minutes)
 
-This tour uses **synthetic fixtures only**: RFC 5737/3849 documentation addresses and
-RFC 2606 names such as `example.com`. Nothing is published outside your machine.
-Installation details are in [INSTALL.md](INSTALL.md); more on the project at
-<https://tix.haidr.net>.
+Sections 1 to 3 use **synthetic fixtures only**: RFC 5737/3849 documentation addresses
+and RFC 2606 names such as `example.com`. Section 4 runs the real feed in Docker Compose;
+it fetches the enabled public sources but publishes only to the TAXII server inside the
+stack. Until section 5, nothing is published outside your machine. Installation details are in
+[INSTALL.md](INSTALL.md); more on the project at <https://tix.haidr.net>.
 
 ## 1. Install (2 minutes)
 
@@ -48,7 +49,31 @@ haidr-tix serve --host 127.0.0.1 --port 8000     # then open http://127.0.0.1:80
 Create an API key for the dashboard with `haidr-tix api-keys create --name me --role admin`
 (the key is printed once; only its hash is stored).
 
-## 4. Connect Microsoft Sentinel to a staging feed (optional)
+## 4. Run the live feed with Docker Compose (optional, 5 minutes)
+
+Needs Docker Engine 24+ with Compose v2.24+.
+
+```bash
+scripts/init-env.sh              # .env with a unique random secret for every CHANGE-ME
+docker compose up -d --build
+docker compose ps                # wait until the api is healthy
+docker compose exec api haidr-tix status
+```
+
+`scripts/init-env.sh` writes `.env` with mode 0600 and never prints the secrets. The
+`worker` service then fetches the enabled public sources, scores them, applies the
+auto-approval policy and publishes the four public `haidr-*` collections to the bundled
+OpenTAXII server. The first pass takes a few minutes; after that it ingests every 4 hours
+and publishes every hour. In our test run a fresh install published 938 objects to
+`haidr-agentic-indicators`, 221 to `haidr-curated-high-confidence`, 316 to
+`haidr-emerging-hunting` and 121 to `haidr-behavioral`. Your numbers will differ as the
+sources change.
+
+Anything the policy does not approve waits for an analyst:
+`docker compose exec api haidr-tix review list`. How the policy decides is described in
+[docs/SOURCE_GOVERNANCE.md](docs/SOURCE_GOVERNANCE.md#automatic-approval).
+
+## 5. Connect Microsoft Sentinel to a staging feed (optional)
 
 Sentinel polls TAXII servers from Microsoft's cloud, so the server must be reachable over
 the internet with a **publicly trusted TLS certificate**. A laptop on `localhost` will
@@ -56,7 +81,8 @@ not work. For a staging test:
 
 1. Deploy the Compose stack on a small test server with a DNS name
    (see [deployments/linux/README.md](deployments/linux/README.md)), using only
-   synthetic or approved data.
+   synthetic or approved data. Create its `.env` with
+   `scripts/init-env.sh --site <dns-name>`.
 2. Note the TAXII **API root URL** (from `https://<host>/taxii2/`), the **collection ID**
    and the **reader** credentials from `.env`.
 3. In Sentinel: **Content hub → Threat Intelligence** solution, then
@@ -80,6 +106,10 @@ Remove the test data connector and the reader account when you finish.
 
 ## Next steps
 
-- Review `config/sources.yaml`, record licence reviews and enable the sources you approve.
+- Review `config/sources.yaml`. The enabled public sources ship with their licence
+  reviews recorded; check that the terms fit your own use.
+- Add your own feeds (an ISAC's TAXII server, a vendor's STIX bundle, a CSV list) with
+  `haidr-tix source add` or a file in `config/sources.d/`:
+  [docs/sources/ADDING_FEEDS.md](docs/sources/ADDING_FEEDS.md).
 - Read [docs/SOURCE_GOVERNANCE.md](docs/SOURCE_GOVERNANCE.md) before publishing anything.
 - Choose a production topology in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

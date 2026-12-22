@@ -47,12 +47,15 @@ HAIDR-TIX chooses the target collection in this order:
 
 | Identity | Permissions | Who uses it |
 | --- | --- | --- |
-| writer (`haidr-writer`) | read + write on all HAIDR collections | Only `haidr-tix publish` |
+| writer (`haidr-writer`) | read + write on all HAIDR collections | Only HAIDR-TIX: the scheduled `publish` job and `haidr-tix publish` |
 | reader (`haidr-reader`) | read | Consumers: SIEMs, TIPs, scripts |
 | anonymous | none by default | Optional read-only access to listed public collections |
 
-Passwords are generated at deployment time, and nothing in this repository
-contains credentials. Basic authentication is used over TLS. Give each consuming
+The usernames are the bootstrap defaults. The Docker Compose stack takes them
+from `TAXII_WRITER_USERNAME` and `TAXII_READER_USERNAME` in `.env`
+(`haidr-publisher` and `taxii-reader` unless you change them). Passwords are
+generated at deployment time (`scripts/init-env.sh` for Compose), and nothing
+in this repository contains credentials. Basic authentication is used over TLS. Give each consuming
 platform its own reader account if you need per-consumer revocation. Run
 `opentaxii-create-account`, or re-run the bootstrap with other usernames.
 
@@ -141,8 +144,24 @@ with `haidr-tix verify-release <dir> --public-key <key> --require-signature`.
 | `HAIDR_TIX_TAXII_API_ROOT_URL` | API root URL (required); HTTPS |
 | `HAIDR_TIX_TAXII_DISCOVERY_URL` | Discovery URL (optional) |
 | `HAIDR_TIX_TAXII_USERNAME` / `HAIDR_TIX_TAXII_PASSWORD` | Writer identity |
+| `HAIDR_TIX_TAXII_TOKEN` | Bearer token instead of username and password (takes precedence) |
 | `HAIDR_TIX_HTTP_CA_BUNDLE` | CA bundle for a private PKI. TLS verification cannot be disabled |
 | `HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST` | Allow `http://` to loopback only (local staging); rejected in production |
+| `HAIDR_TIX_PUBLISH_COLLECTIONS` | Collections the scheduled `publish` job publishes, as a JSON list. Default: the four public `haidr-*` collections; `[]` approves without publishing |
+| `HAIDR_TIX_TAXII_TARGET` | Target label of the scheduled job's checkpoints (default `staging`). Keep it equal to the `--target` you use with `haidr-tix publish` |
+
+**Scheduled publication.** The scheduler's `publish` job runs every hour
+(`haidr-tix scheduler run`, or `haidr-tix scheduler run-once --job publish`). It
+first applies the auto-approval policy
+([SOURCE_GOVERNANCE.md](../SOURCE_GOVERNANCE.md#automatic-approval)), then
+publishes each collection in `HAIDR_TIX_PUBLISH_COLLECTIONS` exactly as the
+command below does. Unlike the command, it does not ask before publishing to a
+non-local server, so set the target deliberately. If
+`HAIDR_TIX_TAXII_API_ROOT_URL` is unset, it only approves and reports
+`skipped: no TAXII target configured`. In the Docker Compose stack the `worker`
+service publishes to the bundled OpenTAXII server this way.
+
+Manual publication:
 
 ```bash
 haidr-tix publish --collection haidr-agentic-indicators --dry-run   # build, validate and plan; sends nothing

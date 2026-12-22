@@ -245,3 +245,35 @@ guidance, KQL hunting queries and ATT&CK mappings, under Microsoft's Terms of Us
   domains (`example.com`, `.test`, `.invalid`).
 - Curated intelligence files for real sources are created at deployment time in a
   git-ignored data directory, or published through the governed export pipeline.
+
+## ADR-019: Policy-based approval and scheduled publication
+**Context.** A fresh install should fill its own feed. With approval only by hand, every
+operator would have to review about a thousand well-sourced indicators before their
+TAXII collections held anything, and those collections would go stale between reviews.
+
+**Decision.**
+- The `publish` scheduler job applies a publication policy
+  (`publication.auto_approve` in `policy.yaml`) before publishing. It approves only
+  indicators that meet all of these conditions:
+  - from sources with reliability A or B and a reviewed licence;
+  - scored high or contextual;
+  - active and within validity;
+  - with no protection or ambiguity flags (protected infrastructure, shared hosting,
+    documentation or reserved values, broad CIDRs, generic user agents, legitimate
+    scanners).
+- Policy approvals are recorded under the actor `policy:auto-approve` in the
+  hash-chained audit log. They are reverted to pending when their conditions stop
+  holding.
+- Analyst decisions always win: the policy never overrides an analyst's approval,
+  rejection or revocation, and a human review wins a timestamp tie. A flood guard
+  (`max_per_run`) caps approvals per run.
+- Scheduled publication goes only to the TAXII server the operator configured
+  (`HAIDR_TIX_TAXII_API_ROOT_URL` and writer credentials). That configuration is the
+  operator's explicit approval under GR-04. With no target set, the job reports
+  "skipped". Setting `HAIDR_TIX_PUBLISH_COLLECTIONS=[]` disables it, and setting
+  `enabled: false` returns to analyst-only approval.
+
+**Consequences.** Feeds are populated within the first hour of a deployment. Quarantined,
+protected and ambiguous indicators still wait for an analyst. Operators who need
+four-eyes approval for every indicator turn the policy off.
+

@@ -1,11 +1,15 @@
 """Scheduled job definitions.
 
-| Job          | Default interval | What it does                                              |
-|--------------|------------------|-----------------------------------------------------------|
-| ``indicators`` | 4 h            | Ingest enabled sources whose ``schedule`` is ``indicators`` |
-| ``rules``      | 24 h           | Ingest / monitor enabled sources with ``schedule: rules``   |
-| ``expire``     | 4 h            | Mark indicators past ``valid_until`` as expired             |
-| ``health``     | every run      | Read-only reachability probe of every enabled source        |
+| Job              | Default interval | What it does                                                |
+|------------------|------------------|-------------------------------------------------------------|
+| ``indicators``   | 4 h              | Ingest enabled sources whose ``schedule`` is ``indicators`` |
+| ``rules``        | 24 h             | Ingest / monitor enabled sources with ``schedule: rules``   |
+| ``publish``      | 1 h              | Apply the auto-approval policy, then publish the configured |
+|                  |                  | collections to the TAXII server (skipped if none is set)    |
+| ``expire``       | 4 h              | Mark indicators past ``valid_until`` as expired             |
+| ``rescore``      | 24 h             | Recompute confidence (recency decay, corroboration)         |
+| ``audit-verify`` | 24 h             | Verify the audit hash chain (read-only)                     |
+| ``health``       | every run        | Read-only reachability probe of every enabled source        |
 
 Intervals can be overridden per job with ``HAIDR_TIX_SCHEDULE_<JOB>_SECONDS``
 (minimum 60 s; ``health`` accepts 0, meaning "after every other job run").

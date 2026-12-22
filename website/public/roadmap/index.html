@@ -55,10 +55,22 @@
 <tr><td>9</td><td>Detection-rule repository and update workflow</td><td><span class="status dev">built · rules experimental</span></td></tr>
 <tr><td>10</td><td>Administration dashboard and REST API</td><td><span class="status ok">done</span></td></tr>
 <tr><td>11</td><td>HAIDR integration, read-only MCP server, optional analyst assistance</td><td><span class="status ok">done</span></td></tr>
-<tr><td>12</td><td>Deployment on Docker, Kubernetes, Azure, AWS, Google Cloud, Oracle Cloud and Linux</td><td><span class="status dev">Compose verified · cloud templates untested</span></td></tr>
+<tr><td>12</td><td>Deployment on Docker, Kubernetes, Azure, AWS, Google Cloud, Oracle Cloud and Linux</td><td><span class="status dev">Compose verified · cloud templates validated in CI, not integration-tested</span></td></tr>
 <tr><td>13</td><td>Testing and quality assurance</td><td><span class="status dev">automated suite done · live tests pending</span></td></tr>
 <tr><td>14</td><td>Open-source release preparation: v0.1.0 release candidate</td><td><span class="status dev">in progress</span></td></tr>
 </tbody></table></div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<h2>Recently completed</h2>
+<ul class="checklist">
+<li>A feed that fills itself: scheduled ingestion, a rule-based auto-approval policy with a flood guard, and hourly, idempotent TAXII publication</li>
+<li>Reviewed public sources enabled by default, and new feeds added with one YAML file or <code>haidr-tix source add</code></li>
+<li>Rescoring and audit-chain verification inside the scheduler</li>
+<li>The reverse proxy runs as a non-root user with no Linux capabilities</li>
+</ul>
 </div>
 </section>
 
@@ -67,7 +79,7 @@
 <div>
 <h2>Before the public feed opens</h2>
 <ul class="checklist">
-<li>Licence review recorded for each initial source</li>
+<li>Licence review recorded for each initial source (done for the enabled sources)</li>
 <li>Interoperability tested against a real TAXII 2.1 server with an independent client</li>
 <li>Sentinel ingestion and analytics validated in an authorised staging workspace</li>
 <li>Security checks, signed releases and a published compatibility matrix</li>

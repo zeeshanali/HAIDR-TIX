@@ -63,7 +63,7 @@ Every adapter applies these checks in order. Each excluded record is listed in
 `REVIEW.md` with its reason.
 
 1. Revoked, expired, or not `active` → excluded and proposed for **removal**.
-2. Not analyst-approved → excluded. Rejected and false-positive records are also proposed for removal.
+2. Not approved → excluded. Approval comes from an analyst or from the auto-approval policy ([SOURCE_GOVERNANCE.md](docs/SOURCE_GOVERNANCE.md#automatic-approval)); the package itself is still reviewed by a person before deployment. Rejected and false-positive records are also proposed for removal.
 3. TLP above `max_tlp` (default `amber+strict`) → excluded. TLP:RED needs an explicit opt-in.
 4. Observable type the platform cannot express → excluded.
 5. Mode gate:

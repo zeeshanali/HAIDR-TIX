@@ -110,4 +110,4 @@ Requirement IDs are stable and referenced by tests and ROADMAP.md.
 | GR-01 | A third-party source is not redistributed until its licence and handling have been reviewed and recorded. |
 | GR-02 | Exports carry the attribution each source requires. |
 | GR-03 | TLP markings are applied. Public collections accept only TLP:CLEAR/WHITE and GREEN. |
-| GR-04 | Publishing to any non-local destination, creating public services and changing customer security controls each need explicit human approval. |
+| GR-04 | Publishing to any non-local destination, creating public services and changing customer security controls each need explicit human approval. For publishing, that approval is either interactive (`haidr-tix publish` asks before a non-local server unless `--yes`) or given once by the operator who configures a TAXII target and writer credentials for scheduled publication (ADR-019). Publishing never happens to a server nobody configured. |

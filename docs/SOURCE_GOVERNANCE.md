@@ -18,8 +18,11 @@ ignored.
    assertion* with its provenance. The registry keeps one *indicator* per
    (scope, observable type, value): HAIDR's own conclusion, recomputed from all
    assertions whenever one changes.
-2. **Nothing is public without an analyst.** Public collections carry only
-   indicators and objects an analyst approved.
+2. **Nothing is public without approval.** Public collections carry only
+   indicators and objects that were approved, by an analyst or by the
+   auto-approval policy under the strict conditions described in
+   [Automatic approval](#automatic-approval). Every approval is recorded with
+   its actor and reason.
 3. **The strictest input wins.** The most restrictive TLP and redistribution
    term of any contributing source applies to the indicator. Every contributing
    source must pass the licence gate.
@@ -61,6 +64,16 @@ governance reads are:
 | `license.attribution` | text | Copied into every export record the source contributes to |
 | `default_confidence` | 0–100 | Used when an assertion carries no confidence of its own |
 
+The enabled public sources in `config/sources.yaml` ship with their licence
+reviews recorded (`reviewed_by: HAIDR-TIX maintainers`, `reviewed_at:
+2026-12-22`). Check that those terms fit your own use before you redistribute.
+Sources whose terms have not been reviewed stay disabled.
+
+To add a feed without editing `config/sources.yaml`, put it in its own file in
+the drop-in directory `config/sources.d/` (or `HAIDR_TIX_SOURCES_DIR`), or run
+`haidr-tix source add`. Added feeds start disabled and with
+`license.reviewed: false`. See [sources/ADDING_FEEDS.md](sources/ADDING_FEEDS.md).
+
 ### Licence review checklist
 
 Before setting `license.reviewed: true`, check and record the following:
@@ -83,7 +96,7 @@ An indicator enters a **public** collection only if all of the following hold:
 |---|---|---|
 | 1 | Scope is `public`, and the collection scope is `public` | always |
 | 2 | Not revoked, not expired (unless the collection includes expired), not quarantined | always |
-| 3 | An analyst approved it. Rejected and false-positive items are always excluded | `require_approval: true` |
+| 3 | Approved, by an analyst or by the [auto-approval policy](#automatic-approval). Rejected and false-positive items are always excluded | `require_approval: true` |
 | 4 | Tier is one of the collection's tiers, and confidence is at least the collection minimum | per collection |
 | 5 | TLP is in `public_tlps` | CLEAR, GREEN |
 | 6 | Licence: **every** contributing source is configured, public, reviewed, and does not prohibit redistribution (or have unknown terms or a non-commercial restriction) | `require_license_review: true` |
@@ -117,6 +130,83 @@ for example `name: private-acme`, `visibility: private`, `scope: private:acme`.
 The TAXII collection id of each collection comes from its `taxii_collection_id`
 or from the environment variable `HAIDR_TIX_COLLECTION_<NAME>_ID`, for example
 `HAIDR_TIX_COLLECTION_HAIDR_CURATED_HIGH_CONFIDENCE_ID`.
+
+## Automatic approval
+
+A new deployment should publish a populated feed without waiting for a person,
+while analysts stay in charge of everything doubtful. The
+`publication.auto_approve` block of `policy.yaml` does this. It is enabled in
+the packaged policy. A policy file without the block leaves it off.
+
+```yaml
+publication:
+  auto_approve:
+    enabled: true
+    tiers: [high, contextual]
+    source_reliability: [A, B]
+    blocking_flags: [protected, shared_infrastructure, non_routable,
+                     documentation_address, reserved_name, cidr_requires_review,
+                     generic_user_agent, legitimate_scanner]
+    include_objects: true     # behavioural objects (tools, intrusion sets, ATT&CK)
+    max_per_run: 5000         # flood guard
+```
+
+The policy runs at the start of every `publish` job (hourly by default),
+before anything is published. A **pending** indicator is approved only when all
+of the following hold:
+
+- it is not revoked, expired or quarantined;
+- its tier is in `tiers`;
+- it has none of the `blocking_flags` and no open reconciliation question;
+- a public indicator's TLP is in `public_tlps`;
+- every contributing source is configured, has a reliability in
+  `source_reliability`, and (for public scope) passes the licence gate:
+  reviewed, redistribution allowed, and not non-commercial unless the policy
+  allows it.
+
+A pending behavioural object is approved when it is not revoked and its source
+meets the same reliability and licence conditions. Everything else stays in
+`haidr-tix review list` for an analyst.
+
+Approval is necessary but not sufficient. Every [publication gate](#publication-gates)
+still applies, so for example `haidr-curated-high-confidence` takes only
+high-tier indicators without any enforcement-blocking flag.
+
+**Recorded like a person's decision.** Each approval goes through the same
+review path as an analyst's, with its own review record and hash-chained audit
+entry, the actor `policy:auto-approve` and the reason "meets the auto-approval
+policy". `haidr-tix review show <id>` lists it, and `haidr-tix audit tail`
+shows the actor of recent entries.
+
+**Analyst decisions always win.**
+
+- Rejected and false-positive indicators are never re-approved.
+- An approval made by a person is never reverted by the policy.
+- An approval made by the policy is reverted to pending, again with the actor
+  `policy:auto-approve` and the failed conditions as the reason, when its
+  conditions stop holding: a blocking flag appears, the tier drops, or a source
+  loses its reliability rating or licence review. Reverting stops new versions
+  from being published. It does not withdraw versions already published:
+  consumers keep them until `valid_until` (ROADMAP OI-19).
+- `haidr-tix review reset` returns an item to pending, where the policy may
+  approve it again if it still qualifies. To keep an item out, reject it or
+  mark it a false positive.
+
+**Flood guard.** If more than `max_per_run` candidates appear in one run (for
+example a compromised source suddenly emitting thousands of values), nothing is
+approved. The `publish` job reports `capped` and fails with "auto-approval
+flood guard" so that an operator looks first. Raise the limit in your policy
+copy only once you know the volume is expected.
+
+**What the policy held, and why.** `haidr-tix scheduler run-once --job publish
+--json` prints `auto_approve` with the counts approved, reverted and held, and
+the reason for each hold (for example `tier quarantine`, `flags: protected`, or
+a source's missing licence review).
+
+**Changing it.** Copy the packaged `policy.yaml`, edit the block and point
+`HAIDR_TIX_POLICY_FILE` at the copy. Set `enabled: false` to require a person
+for every approval, or narrow it, for example to `tiers: [high]` and
+`source_reliability: [A]`.
 
 ## Confidence model
 
@@ -229,7 +319,8 @@ stops the program instead of being ignored. After changing exclusions, run
 
 Daily:
 
-1. `haidr-tix review list`: pending indicators, highest confidence first.
+1. `haidr-tix review list`: pending indicators, highest confidence first. With
+   automatic approval enabled, these are the items the policy held back.
 2. For each item, run `haidr-tix review show <id>`. Check:
    - the sources, and whether more than one *independent* report exists;
    - the flags, and whether the value is shared infrastructure or a known scanner;
@@ -243,14 +334,20 @@ Daily:
 4. Behavioural objects: `haidr-tix review object <stix-id> --decision approve ...`.
 5. `haidr-tix reconcile list`, then `haidr-tix reconcile resolve <id> --action keep|withdraw|revoke ...`.
 6. `haidr-tix conflicts list`, then `haidr-tix conflicts resolve <id> --analyst <you> --resolution "<what and why>"`.
+7. Spot-check recent `policy:auto-approve` decisions (`haidr-tix audit tail -n 200`)
+   and reject or mark false positive anything that should not be published.
 
-Scheduled:
+Scheduled (all included in `haidr-tix scheduler run`; with a platform
+scheduler, run each with `haidr-tix scheduler run-once --job <name>`):
 
-- `haidr-tix expire`: the shipped scheduler runs it every 4 hours.
-- `haidr-tix rescore`: schedule it daily. Recency decay and policy or exclusion
+- `publish`, hourly: automatic approval, then publication of the collections in
+  `HAIDR_TIX_PUBLISH_COLLECTIONS` to the TAXII target. Without
+  `HAIDR_TIX_TAXII_API_ROOT_URL` it only approves.
+- `expire`, every 4 hours (`haidr-tix expire`).
+- `rescore`, daily (`haidr-tix rescore`). Recency decay and policy or exclusion
   changes reach an indicator only when it is rescored or re-ingested.
-- `haidr-tix audit verify`: schedule it daily. A broken chain exits with status 1
-  and must be investigated before the next publication.
+- `audit-verify`, daily (`haidr-tix audit verify`). A broken chain exits with
+  status 1 and must be investigated before the next publication.
 
 Write commands take a single-writer lock. If another writer holds it, the
 command exits with status 75 and changes nothing, so a scheduler can retry

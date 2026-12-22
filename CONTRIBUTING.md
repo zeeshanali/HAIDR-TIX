@@ -75,6 +75,9 @@ Open a **Propose an intelligence source** issue with:
 4. why the source is reliable, and whether it is original research or aggregation.
 
 Maintainers add the source to `config/sources.yaml` with `license.reviewed: false`.
+(Operators add their own feeds without a pull request: a drop-in file in
+`config/sources.d/` or `haidr-tix source add`; see
+[docs/sources/ADDING_FEEDS.md](docs/sources/ADDING_FEEDS.md).)
 Public redistribution is enabled only after a maintainer records the licence review
 (reviewer and date). Social-media posts are accepted as **leads** that need
 verification, never as feeds. See [docs/SOURCE_GOVERNANCE.md](docs/SOURCE_GOVERNANCE.md).

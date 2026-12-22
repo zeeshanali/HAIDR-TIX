@@ -54,7 +54,7 @@ sources:
       reviewed_at: 2026-12-22
       notes: >-
         MIT licence; the README says the indicators may be used in your own products
-        and feeds. Each indicator cites a third-party report (OI-1: confirm that
+        and feeds. Each indicator cites a third-party report (OI-5: confirm that
         republishing values taken from those reports is acceptable).
     tlp: clear
     reliability: B

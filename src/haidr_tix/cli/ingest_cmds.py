@@ -23,7 +23,10 @@ from haidr_tix.config.loader import ConfigError
 from haidr_tix.registry.db import engine_from_settings, make_session_factory, session_scope
 from haidr_tix.registry.models import JobRun
 
-scheduler_app = typer.Typer(help="Scheduled jobs (indicators, rules, expire, health).", no_args_is_help=True)
+scheduler_app = typer.Typer(
+    help="Scheduled jobs (indicators, rules, publish, expire, rescore, audit-verify, health).",
+    no_args_is_help=True,
+)
 
 JsonOpt = typer.Option(False, "--json", help="JSON output.")
 
@@ -180,7 +183,9 @@ def scheduler_list(as_json: bool = JsonOpt) -> None:
 
 @scheduler_app.command("run-once")
 def scheduler_run_once(
-    job: str = typer.Option(..., "--job", help="indicators | rules | expire | health"),
+    job: str = typer.Option(
+        ..., "--job", help="indicators | rules | publish | expire | rescore | audit-verify | health"
+    ),
     as_json: bool = JsonOpt,
 ) -> None:
     """Run one job now (for cron, systemd timers, Kubernetes CronJobs)."""

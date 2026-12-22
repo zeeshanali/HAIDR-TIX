@@ -51,7 +51,7 @@
 <li><h3>Validation &amp; normalization</h3><p>Observables are canonicalised (IPs, CIDRs, domains, URLs, hashes, user agents, STIX patterns). Malformed data and over-broad ranges are rejected; risky values are flagged.</p></li>
 <li><h3>Registry: assertions vs. conclusions</h3><p>Each source's claim is stored as an <em>assertion</em> with its original content. HAIDR's <em>conclusion</em> about the observable is separate and never overwrites a source.</p></li>
 <li><h3>Confidence, expiry &amp; governance</h3><p>A configurable scoring policy, explicit validity windows, conflict detection and licence/TLP gates decide what may be published, and where.</p></li>
-<li><h3>Analyst review</h3><p>Nothing enters a public collection without approval. Decisions are recorded with identity and reason.</p></li>
+<li><h3>Approval</h3><p>Nothing enters a public collection without approval. A rule-based policy approves intelligence that meets strict conditions (high or contextual tier, licence-reviewed sources rated A or B, no risk flags); everything else waits for an analyst. Every decision is recorded with its actor and reason, and analyst decisions always win.</p></li>
 <li><h3>Publication</h3><p>Validated STIX 2.1 bundles to TAXII, detection rules to version control, and platform review packages, all with checksums and signed manifests.</p></li>
 </ol>
 </div>
@@ -63,10 +63,13 @@
 <div class="table-wrap"><table><thead><tr><th>Job</th><th>Interval</th></tr></thead><tbody>
 <tr><td>Threat indicators</td><td>Every 4 hours</td></tr>
 <tr><td>Detection-rule releases</td><td>Daily</td></tr>
+<tr><td>Approval policy &amp; TAXII publication</td><td>Hourly</td></tr>
 <tr><td>Expiration &amp; revocation</td><td>Every 4 hours</td></tr>
+<tr><td>Rescoring (recency, policy changes)</td><td>Daily</td></tr>
+<tr><td>Audit-chain verification</td><td>Daily</td></tr>
 <tr><td>Source health</td><td>Every run</td></tr>
 </tbody></table></div>
-<p class="note">Runs under cron, systemd timers, Kubernetes CronJobs or cloud scheduled container jobs.</p>
+<p class="note">Runs as one long-lived worker, or under cron, systemd timers, Kubernetes CronJobs or cloud scheduled container jobs.</p>
 </div>
 </div>
 </section>

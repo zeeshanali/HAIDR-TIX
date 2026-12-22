@@ -149,7 +149,7 @@ UI at `/docs`) outside production.
 returns indicators that meet all of these conditions:
 
 - in the `public` scope,
-- approved by an analyst,
+- approved, by an analyst or by the audited publication policy (`policy:auto-approve`),
 - not revoked,
 - eligible under the publication governance rules: source licence reviewed and
   redistribution allowed,

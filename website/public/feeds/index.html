@@ -43,13 +43,35 @@
 
 <section>
 <div class="wrap">
-<div class="callout"><p><strong>The public feed is not live yet.</strong> The proposed public endpoint is <code>https://taxii.haidr.net/taxii2/</code>. It will open only after the first sources have passed licence review and analyst approval. You can run your own feed today: HAIDR-TIX publishes to any standards-compliant TAXII 2.1 server, with OpenTAXII as the default.</p></div>
+<div class="callout"><p><strong>The public feed is not live yet.</strong> The proposed public endpoint is <code>https://taxii.haidr.net/taxii2/</code>, and it will be created only with the project owner's approval. You can run your own feed today: HAIDR-TIX publishes to any standards-compliant TAXII 2.1 server, with OpenTAXII as the default, and a new deployment fills its collections on its own.</p></div>
 <h2>Logical collections</h2>
 <div class="grid c2">
 <div class="card accent-blue"><p class="num">HAIDR-AGENTIC-INDICATORS</p><h3>Agentic Threat Indicators</h3><p>Approved indicators at contextual confidence or higher (score 50 and above) for AI-assisted offensive frameworks.</p></div>
 <div class="card accent-green"><p class="num">HAIDR-CURATED-HIGH-CONFIDENCE</p><h3>High-Confidence Curated Indicators</h3><p>Approved, high-confidence (80 and above), enforceable observable types with no exclusion flags. Suitable for matching analytics.</p></div>
 <div class="card accent-purple"><p class="num">HAIDR-BEHAVIORAL</p><h3>Behavioral Threat Intelligence</h3><p>Attack patterns, tools, intrusion sets and verified relationships, mapped to MITRE ATT&amp;CK.</p></div>
 <div class="card accent-amber"><p class="num">HAIDR-EMERGING-HUNTING</p><h3>Emerging Threats for Hunting</h3><p>Recent, approved intelligence for threat hunting. Not intended for blocking.</p></div>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<h2>Feeds that update themselves</h2>
+<p>HAIDR-TIX ships with reviewed public sources already enabled. Its scheduler fetches them every four hours, scores and governs every indicator, and publishes approved intelligence to your TAXII collections every hour. Publication is idempotent: versions the server already holds are skipped, and changes arrive as new versions of the same object.</p>
+<p>A rule-based policy approves only high- and contextual-tier intelligence from licence-reviewed sources rated A or B, with no risk flags. Everything else waits for an analyst, and analyst decisions always win.</p>
+<p class="note">In our test run against a local OpenTAXII server, a fresh install published 938 objects to HAIDR-AGENTIC-INDICATORS, 221 to HAIDR-CURATED-HIGH-CONFIDENCE, 316 to HAIDR-EMERGING-HUNTING and 121 to HAIDR-BEHAVIORAL. A second run published nothing new. Your numbers will differ as the sources change.</p>
+</div>
+<div>
+<h2>Add your own feeds</h2>
+<p>Bring an ISAC's TAXII server, a vendor's STIX bundle, a CSV list or a GitHub release. Each added feed lives in its own file in <code>config/sources.d/</code>, so the shipped source list stays untouched.</p>
+<pre><code>haidr-tix source add --id isac-agentic --adapter taxii21 \
+  --url https://taxii.example.org/api1/collections/&lt;id&gt;/ \
+  --auth-username-env ISAC_TAXII_USER --auth-password-env ISAC_TAXII_PASSWORD \
+  --reliability B --tlp amber --scope private:isac
+haidr-tix source check --id isac-agentic</code></pre>
+<p>New feeds start disabled, and nothing from them reaches a public collection until their licence is reviewed. Secrets are referenced by environment-variable name, never written to the file.</p>
+<div class="actions"><a class="button secondary" href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/sources/ADDING_FEEDS.md">Adding feeds guide</a></div>
 </div>
 </div>
 </section>

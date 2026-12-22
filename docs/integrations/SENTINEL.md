@@ -35,8 +35,9 @@ The numbered sections below give the details for each step.
   a public CA. Sentinel polls from Microsoft's cloud, so a server only reachable inside your
   network will not work. See [TAXII.md](TAXII.md) and
   [`deployments/docker/opentaxii`](../../deployments/docker/opentaxii/README.md).
-- A **read-only** TAXII account for Sentinel (the bootstrap creates `haidr-reader`). Never give
-  Sentinel the writer account.
+- A **read-only** TAXII account for Sentinel (the bootstrap creates `haidr-reader`; the Docker
+  Compose stack uses the `TAXII_READER_*` account from `.env`). Never give Sentinel the writer
+  account.
 
 ### 2. Open Content hub
 
