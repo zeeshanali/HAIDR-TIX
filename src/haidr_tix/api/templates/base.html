@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}HAIDR-TIX{% endblock %} · HAIDR-TIX</title>
+  <link rel="stylesheet" href="/admin/static/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true">◆</span> HAIDR-TIX <small>Threat Intelligence Exchange</small></div>
+  {% if user %}
+  <nav aria-label="Primary">
+    {% set path = request.url.path %}
+    <a href="/admin/" {% if path == '/admin/' %}aria-current="page"{% endif %}>Overview</a>
+    <a href="/admin/sources" {% if path.startswith('/admin/sources') %}aria-current="page"{% endif %}>Sources</a>
+    <a href="/admin/intelligence" {% if path.startswith('/admin/intelligence') or path.startswith('/admin/indicators') %}aria-current="page"{% endif %}>Intelligence</a>
+    <a href="/admin/signatures" {% if path.startswith('/admin/signatures') %}aria-current="page"{% endif %}>Signatures</a>
+    <a href="/admin/publication" {% if path.startswith('/admin/publication') %}aria-current="page"{% endif %}>Publication</a>
+    <a href="/admin/system" {% if path.startswith('/admin/system') %}aria-current="page"{% endif %}>System</a>
+  </nav>
+  <form class="whoami" method="post" action="/admin/logout">
+    <span>{{ user.name }} · <span class="role">{{ user.role.label }}</span></span>
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <button type="submit" class="link">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+<main id="main">
+  {% if msg %}<p class="flash" role="status">{{ msg }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">HAIDR-TIX {{ version }} · part of the <a href="https://haidr.net" rel="noopener noreferrer">HAIDR ecosystem</a> · defensive use only</footer>
+</body>
+</html>

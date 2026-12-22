@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Publication{% endblock %}
+{% block content %}
+<h1>Publication</h1>
+<section class="card"><h2>Collections</h2>
+<div class="scroll"><table><thead><tr><th>Collection</th><th>Visibility</th><th>TAXII collection id</th><th>Latest successful publication</th></tr></thead><tbody>
+{% for c in pub.collections %}<tr><td><strong>{{ c.title }}</strong><br><small class="mono muted">{{ c.name }}</small></td><td>{{ badge(c.visibility) }}</td>
+  <td class="mono small">{{ c.taxii_collection_id or '—' }}</td>
+  <td>{% if c.latest_success %}{{ c.latest_success.finished_at|dt }} · {{ c.latest_success.published_count }} objects · {{ c.latest_success.target }}{% if c.latest_success.release_id %}<br><small>{{ c.latest_success.release_id }}</small>{% endif %}{% else %}<span class="muted">never</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No collections configured.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><h2>Failed publication jobs</h2>
+{% if pub.failures or pub.failed_objects %}
+<ul class="plain small">{% for p in pub.failures %}<li>{{ badge(p.status) }} {{ p.collection }} → {{ p.target }} · {{ p.started_at|dt }} · {{ (p.error or '')[:200] }}</li>{% endfor %}
+{% for o in pub.failed_objects %}<li>{{ badge('failed') }} <span class="mono">{{ o.stix_id }}</span> ({{ o.collection }} → {{ o.target }}) · {{ o.attempts }} attempts · {{ (o.last_error or '')[:160] }}</li>{% endfor %}</ul>
+{% else %}<p class="muted">No failures.</p>{% endif %}</section>
+<section class="card"><h2>Publication history</h2>
+<div class="scroll"><table><thead><tr><th>Started</th><th>Collection</th><th>Target</th><th>Status</th><th>Objects</th><th>Published</th><th>Failed</th><th>Manifest</th><th>Actor</th></tr></thead><tbody>
+{% for p in pub.history %}<tr><td>{{ p.started_at|dt }}</td><td>{{ p.collection }}</td><td>{{ p.target }}</td><td>{{ badge(p.status) }}{% if p.dry_run %} <small>dry run</small>{% endif %}</td>
+<td>{{ p.object_count }}</td><td>{{ p.published_count }}</td><td>{{ p.failed_count }}</td><td class="mono small">{{ (p.manifest_sha256 or '')[:16] }}</td><td>{{ p.actor }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">Nothing published yet.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><h2>Consumer compatibility</h2>
+<table><thead><tr><th>Consumer</th><th>Interface</th><th>Status</th></tr></thead><tbody>
+{% for c in pub.consumer_compatibility %}<tr><td>{{ c.consumer }}</td><td>{{ c.interface }}</td><td>{{ c.status }}</td></tr>{% endfor %}
+</tbody></table></section>
+{% endblock %}

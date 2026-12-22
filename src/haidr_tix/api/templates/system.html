@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}System{% endblock %}
+{% block content %}
+<h1>System</h1>
+<div class="grid3">
+<section class="card"><h2>Database</h2>
+  <p>{{ badge('ok' if db.ok else 'failing') }} {{ db.dialect }} · {{ db.latency_ms }} ms</p>
+  {% if db.migrations %}<p>Migrations {{ badge(db.migrations.state) }}<br><small class="mono">current {{ db.migrations.current or '—' }} · head {{ db.migrations.head or '—' }}</small></p>{% endif %}
+  {% if db.error %}<p class="error">{{ db.error }}</p>{% endif %}</section>
+<section class="card"><h2>Queue</h2><ul class="plain">
+  {% for k, v in queue.items() %}<li>{{ k|replace('_',' ') }}: <strong>{{ v }}</strong></li>{% endfor %}</ul></section>
+<section class="card"><h2>Storage</h2><ul class="plain">
+  {% for k, v in storage.items() %}<li>{{ k }}: <strong>{{ v.bytes|bytes }}</strong> <small class="muted">{{ v.files }} files{% if v.truncated %}, truncated{% endif %}</small></li>{% endfor %}</ul></section>
+</div>
+<section class="card"><h2>Source freshness</h2>
+<table><thead><tr><th>Source</th><th>Enabled</th><th>Health</th><th>Last success</th><th>Age (h)</th></tr></thead><tbody>
+{% for f in freshness %}<tr><td>{{ f.id }}</td><td>{{ 'yes' if f.enabled else 'no' }}</td><td>{{ badge(f.health) }}</td><td>{{ f.last_success_at|dt }}</td><td>{{ f.freshness_hours if f.freshness_hours is not none else '—' }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No sources.</td></tr>{% endfor %}
+</tbody></table></section>
+<section class="card"><h2>Worker execution log</h2>
+<div class="scroll"><table><thead><tr><th>Started</th><th>Job</th><th>Status</th><th>Finished</th><th>Error</th></tr></thead><tbody>
+{% for j in runs.jobs %}<tr><td>{{ j.started_at|dt }}</td><td>{{ j.job }}</td><td>{{ badge(j.status) }}</td><td>{{ j.finished_at|dt }}</td><td class="small">{{ (j.error or '')[:200] }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No job runs recorded.</td></tr>{% endfor %}
+</tbody></table></div>
+<h3>Fetch runs</h3>
+<div class="scroll"><table><thead><tr><th>Started</th><th>Source</th><th>Status</th><th>Artifacts</th><th>Seen</th><th>New</th><th>Rejected</th><th>Error</th></tr></thead><tbody>
+{% for f in runs.fetch_runs %}<tr><td>{{ f.started_at|dt }}</td><td>{{ f.source_id }}</td><td>{{ badge(f.status) }}{% if f.dry_run %} <small>dry run</small>{% endif %}</td><td>{{ f.artifacts }}</td><td>{{ f.assertions_seen }}</td><td>{{ f.indicators_new }}</td><td>{{ f.rejected }}</td><td class="small">{{ (f.error or '')[:160] }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No fetch runs recorded.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="card"><h2>Audit history</h2>
+{% if audit is none %}<p class="muted">Audit history is visible to administrators only.</p>
+{% else %}<div class="scroll"><table><thead><tr><th>#</th><th>When</th><th>Actor</th><th>Action</th><th>Entity</th></tr></thead><tbody>
+{% for a in audit %}<tr><td>{{ a.id }}</td><td>{{ a.at|dt }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td class="mono small">{{ a.entity_type }} {{ a.entity_id or '' }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No audit entries.</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}</section>
+{% endblock %}

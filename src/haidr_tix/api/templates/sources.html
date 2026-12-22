@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Sources{% endblock %}
+{% block content %}
+<h1>Sources</h1>
+<p class="muted">Configured in <code>sources.yaml</code>. Licence review must be recorded before a source's intelligence can reach a public collection.</p>
+<div class="scroll"><table>
+<thead><tr><th>Source</th><th>Adapter / mode</th><th>Scope</th><th>Enabled</th><th>Health</th><th>Last success</th><th>Next run (est.)</th><th>Reliability</th><th>Licence</th><th>TLP</th></tr></thead>
+<tbody>
+{% for s in sources %}
+<tr>
+  <td><strong>{{ s.name }}</strong><br><small class="muted">{{ s.id }}{% if s.owner %} · {{ s.owner }}{% endif %}</small>
+    {% if s.last_error %}<br><small class="error">{{ s.last_error[:160] }}</small>{% endif %}</td>
+  <td>{{ s.adapter }}<br><small>{{ s.mode }}</small></td>
+  <td>{{ s.scope }}</td>
+  <td>{{ 'yes' if s.enabled else 'no' }}</td>
+  <td>{{ badge(s.health) }}{% if s.consecutive_failures %}<br><small>{{ s.consecutive_failures }} failures</small>{% endif %}</td>
+  <td>{{ s.last_success_at|dt }}{% if s.freshness_hours is not none %}<br><small>{{ s.freshness_hours }} h ago</small>{% endif %}</td>
+  <td>{{ s.next_run_estimate|dt }}</td>
+  <td>{{ s.reliability }}</td>
+  <td>{{ s.license.spdx or '—' }}<br><small>{{ s.license.redistribution }} · {{ 'reviewed' if s.license.reviewed else 'not reviewed' }}</small></td>
+  <td>{{ badge(s.tlp) }}</td>
+</tr>
+{% else %}<tr><td colspan="10" class="muted">No sources configured.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

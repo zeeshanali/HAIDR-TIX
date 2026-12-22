@@ -1,0 +1,6 @@
+{% macro badge(value) -%}
+<span class="badge b-{{ (value or 'none')|string|replace('_','-')|replace('+','-') }}">{{ value or '—' }}</span>
+{%- endmacro %}
+{% macro kv(label, value) -%}
+<div class="kv"><dt>{{ label }}</dt><dd>{{ value if value not in (None, '') else '—' }}</dd></div>
+{%- endmacro %}

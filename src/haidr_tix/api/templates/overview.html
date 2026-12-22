@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<div class="tiles">
+  <div class="tile"><span class="n">{{ stats.total }}</span><span class="l">Indicators</span></div>
+  <div class="tile"><span class="n">{{ stats.by_status.get('active', 0) }}</span><span class="l">Active</span></div>
+  <div class="tile"><span class="n">{{ queue.pending_reviews }}</span><span class="l">Pending reviews</span></div>
+  <div class="tile"><span class="n">{{ queue.open_conflicts }}</span><span class="l">Open conflicts</span></div>
+  <div class="tile"><span class="n">{{ queue.failed_publication_checkpoints }}</span><span class="l">Failed publications</span></div>
+  <div class="tile"><span class="n">{{ sources|length }}</span><span class="l">Sources</span></div>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>Source health</h2>
+    {% if source_health %}
+    <ul class="plain">{% for h, n in source_health.items() %}<li>{{ badge(h) }} {{ n }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">No sources configured.</p>{% endif %}
+    <p><a href="/admin/sources">All sources →</a></p>
+  </section>
+  <section class="card">
+    <h2>Database</h2>
+    <p>{{ badge('ok' if db.ok else 'failing') }} {{ db.dialect }} · {{ db.latency_ms }} ms</p>
+    {% if db.migrations %}<p>Migrations: {{ badge(db.migrations.state) }}</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Indicators by tier</h2>
+    <ul class="plain">{% for k, v in stats.by_tier.items() %}<li>{{ badge(k) }} {{ v }}</li>{% else %}<li class="muted">None yet.</li>{% endfor %}</ul>
+  </section>
+  <section class="card">
+    <h2>Recent publications</h2>
+    {% if publications %}
+    <table><thead><tr><th>Collection</th><th>Target</th><th>Status</th><th>Objects</th><th>Started</th></tr></thead><tbody>
+    {% for p in publications %}<tr><td>{{ p.collection }}</td><td>{{ p.target }}</td><td>{{ badge(p.status) }}{% if p.dry_run %} <small>dry run</small>{% endif %}</td><td>{{ p.object_count }}</td><td>{{ p.started_at|dt }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">Nothing published yet.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

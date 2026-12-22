@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, kv %}
+{% block title %}Indicator{% endblock %}
+{% block content %}
+<p><a href="/admin/intelligence">← Intelligence</a></p>
+<h1 class="mono break">{{ ind.value }}</h1>
+<p>{{ badge(ind.type) }} {{ badge(ind.status) }} {{ badge(ind.approval_status) }} {{ badge(ind.tier) }} {{ badge(ind.tlp) }}
+  {% for f in ind.flags %}<span class="badge b-flag">{{ f }}</span>{% endfor %}
+  {% if ind.needs_reconciliation %}<span class="badge b-degraded">needs reconciliation</span>{% endif %}</p>
+<div class="grid2">
+<section class="card"><h2>Summary</h2><dl class="kvs">
+  {{ kv('Name', ind.name) }}{{ kv('STIX id', ind.stix_id) }}{{ kv('Version', ind.version) }}
+  {{ kv('Scope', ind.scope) }}{{ kv('Frameworks', ind.frameworks|join(', ')) }}{{ kv('ATT&CK', ind.attack_techniques|join(', ')) }}
+  {{ kv('Confidence', ind.confidence) }}{{ kv('Severity', ind.severity) }}{{ kv('False-positive risk', ind.false_positive_risk) }}
+  {{ kv('First seen', ind.first_seen|dt) }}{{ kv('Last seen', ind.last_seen|dt) }}
+  {{ kv('Valid from', ind.valid_from|dt) }}{{ kv('Valid until', ind.valid_until|dt) }}{{ kv('Review due', ind.review_due_at|dt) }}
+  {{ kv('Redistribution', ind.redistribution) }}
+  {% if ind.revoked %}{{ kv('Revoked', ind.revoked_at|dt) }}{{ kv('Revocation reason', ind.revocation_reason) }}{% endif %}
+</dl>
+<h3>Pattern</h3><pre class="mono">{{ ind.pattern }}</pre>
+{% if ind.description %}<h3>Description</h3><p>{{ ind.description }}</p>{% endif %}
+</section>
+<section class="card"><h2>Confidence rationale</h2>
+  <table><thead><tr><th>Factor</th><th>Input</th><th>Contribution</th><th>Note</th></tr></thead><tbody>
+  {% for r in ind.confidence_rationale %}<tr><td>{{ r.factor }}</td><td>{{ r.input }}</td><td>{{ r.contribution }}</td><td>{{ r.note }}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">Not scored yet.</td></tr>{% endfor %}
+  </tbody></table>
+  <h2>Provenance</h2>
+  <p>{{ ind.provenance.independent_reports }} independent original report(s) from {{ ind.provenance.sources|length }} source(s).</p>
+  <ul class="plain small">{% for k in ind.provenance.evidence_keys %}<li class="mono break">{{ k }}</li>{% endfor %}</ul>
+  {% if ind.provenance.artifacts %}<h3>Raw artifacts</h3><ul class="plain small">{% for a in ind.provenance.artifacts %}
+    <li>{{ a.source_id }} · {{ a.name }} · <span class="mono">{{ a.sha256[:16] }}…</span> · integrity {{ badge('verified' if a.integrity_verified else 'unverified') }} ({{ a.integrity_method }}) · {{ a.retrieved_at|dt }}</li>{% endfor %}</ul>{% endif %}
+</section>
+</div>
+{% if can_review %}
+<section class="card">
+  <h2>Analyst decision</h2>
+  <p class="muted">Decisions are recorded with your identity and reason in the audit trail. Approval makes an indicator eligible for publication only if source licence, TLP and collection policy also allow it.</p>
+  <form method="post" action="/admin/indicators/{{ ind.id }}/review" class="review">
+    <input type="hidden" name="csrf_token" value="{{ csrf }}">
+    <label for="decision">Decision</label>
+    <select id="decision" name="decision" required>
+      <option value="approve">Approve</option><option value="reject">Reject</option>
+      <option value="false_positive">Mark false positive</option><option value="reset">Reset to pending</option>
+    </select>
+    <label for="reason">Reason (required)</label>
+    <textarea id="reason" name="reason" required minlength="3" maxlength="2000" rows="3"></textarea>
+    <button type="submit">Record decision</button>
+  </form>
+</section>
+{% endif %}
+<section class="card"><h2>Source assertions ({{ ind.assertions|length }})</h2>
+  <div class="scroll"><table><thead><tr><th>Source</th><th>Upstream ref</th><th>Confidence</th><th>Frameworks</th><th>Evidence</th><th>Seen</th><th>State</th></tr></thead><tbody>
+  {% for a in ind.assertions %}<tr>
+    <td>{{ a.source_id }}</td><td class="mono break small">{{ a.upstream_ref }}</td><td>{{ a.source_confidence if a.source_confidence is not none else '—' }}</td>
+    <td>{{ a.frameworks|join(', ') }}</td>
+    <td class="small">{% for e in a.evidence %}{% if e.url %}<a href="{{ e.url }}" rel="noopener noreferrer nofollow">{{ e.source_name }}</a>{% else %}{{ e.source_name }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</td>
+    <td class="small">{{ a.first_seen_at|dt }} → {{ a.last_seen_at|dt }}{% if a.missing_since %}<br><span class="error">missing since {{ a.missing_since|dt }}</span>{% endif %}</td>
+    <td>{{ badge('active' if a.active else 'inactive') }}{% if a.asserted_revoked %} {{ badge('revoked') }}{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No assertions.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<div class="grid2">
+<section class="card"><h2>History</h2><ul class="plain small">{% for v in ind.history %}<li>v{{ v.version }} · {{ v.change_reason }} · {{ v.actor }} · {{ v.created_at|dt }}</li>{% else %}<li class="muted">No history.</li>{% endfor %}</ul></section>
+<section class="card"><h2>Conflicts and reviews</h2>
+  <ul class="plain small">{% for c in ind.conflicts %}<li>{{ badge(c.status) }} {{ c.kind }} · {{ c.created_at|dt }}{% if c.resolution %} · {{ c.resolution }}{% endif %}</li>{% endfor %}
+  {% for r in ind.reviews %}<li>{{ badge(r.decision) }} {{ r.analyst }} · {{ r.created_at|dt }} · {{ r.reason }}</li>{% endfor %}
+  {% if not ind.conflicts and not ind.reviews %}<li class="muted">None.</li>{% endif %}</ul></section>
+</div>
+{% endblock %}

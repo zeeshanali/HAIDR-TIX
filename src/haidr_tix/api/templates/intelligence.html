@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Intelligence{% endblock %}
+{% block content %}
+<h1>Intelligence</h1>
+<div class="tiles">
+{% for k in ['active','expired','revoked','quarantined'] %}
+  <a class="tile" href="/admin/intelligence?status={{ k }}"><span class="n">{{ stats.by_status.get(k, 0) }}</span><span class="l">{{ k|capitalize }}</span></a>
+{% endfor %}
+  <a class="tile" href="/admin/intelligence?approval=pending"><span class="n">{{ stats.by_approval.get('pending', 0) }}</span><span class="l">Pending review</span></a>
+</div>
+<div class="grid3">
+  <section class="card"><h2>By framework</h2>
+    <ul class="plain">{% for k, v in stats.by_framework.items() %}<li><a href="/admin/intelligence?framework={{ k|urlencode }}">{{ k }}</a> <span class="muted">{{ v }}</span></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul></section>
+  <section class="card"><h2>By type</h2>
+    <ul class="plain">{% for k, v in stats.by_type.items() %}<li><a href="/admin/intelligence?type={{ k|urlencode }}">{{ k }}</a> <span class="muted">{{ v }}</span></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul></section>
+  <section class="card"><h2>Confidence distribution</h2>
+    <ul class="bars" aria-label="Confidence histogram">
+    {% for b in stats.confidence_histogram %}
+      <li><span class="bl">{{ b.range }}</span><span class="bar"><span class="fill w{{ ((b.count / max_bucket) * 20)|round|int * 5 }}"></span></span><span class="bc">{{ b.count }}</span></li>
+    {% endfor %}
+    </ul></section>
+</div>
+<section class="card">
+  <h2>Search</h2>
+  <form method="get" action="/admin/intelligence" class="filters">
+    <label>Text <input name="q" value="{{ filters.q or '' }}" maxlength="200"></label>
+    <label>Status <select name="status"><option value="">any</option>{% for o in ['active','expired','revoked','quarantined'] %}<option {% if filters.status == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+    <label>Tier <select name="tier"><option value="">any</option>{% for o in ['high','contextual','quarantine'] %}<option {% if filters.tier == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+    <label>Approval <select name="approval"><option value="">any</option>{% for o in ['pending','approved','rejected','false_positive'] %}<option {% if filters.approval == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+    <label>Type <input name="type" value="{{ filters.type or '' }}" maxlength="30"></label>
+    <label>Framework <input name="framework" value="{{ filters.framework or '' }}" maxlength="100"></label>
+    <button type="submit">Filter</button>
+  </form>
+  <p class="muted">{{ total }} result(s).</p>
+  <div class="scroll"><table>
+  <thead><tr><th>Value</th><th>Type</th><th>Frameworks</th><th>Confidence</th><th>Tier</th><th>Status</th><th>Approval</th><th>Scope</th><th>Last seen</th></tr></thead>
+  <tbody>
+  {% for i in items %}
+  <tr><td class="mono"><a href="/admin/indicators/{{ i.id }}">{{ i.value[:90] }}</a>{% if i.needs_reconciliation %} <span class="badge b-degraded">reconcile</span>{% endif %}</td>
+    <td>{{ i.type }}</td><td>{{ i.frameworks|join(', ') }}</td><td>{{ i.confidence }}</td>
+    <td>{{ badge(i.tier) }}</td><td>{{ badge(i.status) }}</td><td>{{ badge(i.approval_status) }}</td><td>{{ i.scope }}</td><td>{{ i.last_seen|dt }}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">No indicators match.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if pages > 1 %}<nav class="pager" aria-label="Pages">
+    {% if page > 1 %}<a href="/admin/intelligence?page={{ page - 1 }}{% if query %}&{{ query }}{% endif %}">← Previous</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a href="/admin/intelligence?page={{ page + 1 }}{% if query %}&{{ query }}{% endif %}">Next →</a>{% endif %}
+  </nav>{% endif %}
+</section>
+<section class="card">
+  <h2>Review queue</h2>
+  <p>{{ queue.counts.pending_reviews }} pending · {{ queue.counts.open_conflicts }} open conflicts · {{ queue.counts.needs_reconciliation }} need reconciliation</p>
+  <ul class="plain">{% for c in queue.open_conflicts %}<li>{{ badge('conflict') }} <a href="/admin/indicators/{{ c.indicator_id }}">{{ c.kind }}</a> <small class="muted">{{ c.created_at|dt }}</small></li>{% endfor %}</ul>
+</section>
+{% endblock %}

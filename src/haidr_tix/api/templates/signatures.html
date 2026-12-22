@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge %}
+{% block title %}Signatures{% endblock %}
+{% block content %}
+<h1>Signatures</h1>
+<div class="tiles">
+  <div class="tile"><span class="n">{{ rules|length }}</span><span class="l">Rules</span></div>
+  <div class="tile"><span class="n">{{ new|length }}</span><span class="l">New (7 days)</span></div>
+  <div class="tile"><span class="n">{{ changed|length }}</span><span class="l">Changed (7 days)</span></div>
+  <div class="tile"><span class="n">{{ platforms|length }}</span><span class="l">Platforms</span></div>
+</div>
+<p class="muted">Supported platforms: {{ platforms|join(', ') or '—' }}. Rules marked <em>experimental</em> have not yet been validated against real telemetry.</p>
+<div class="scroll"><table>
+<thead><tr><th>Rule</th><th>Platform / format</th><th>Version</th><th>Change</th><th>Status</th><th>Validation</th><th>Severity</th><th>Frameworks</th><th>ATT&amp;CK</th><th>Source</th><th>Updated</th></tr></thead>
+<tbody>
+{% for r in rules %}<tr>
+  <td><strong>{{ r.title }}</strong><br><small class="muted mono">{{ r.rule_id }}</small></td>
+  <td>{{ r.platform }}<br><small>{{ r.format }}</small></td>
+  <td>{{ r.version }}{% if r.versions|length > 1 %}<br><small>{{ r.versions|length }} versions</small>{% endif %}</td>
+  <td>{{ badge(r.change) }}</td><td>{{ badge(r.status) }}</td><td>{{ badge(r.validation_status) }}</td>
+  <td>{{ r.severity or '—' }}</td><td>{{ r.frameworks|join(', ') }}</td><td class="small">{{ r.attack_techniques|join(', ') }}</td>
+  <td class="small">{{ r.source }}{% if r.source_ref %}<br>{{ r.source_ref }}{% endif %}{% if r.license %}<br>{{ r.license }}{% endif %}</td>
+  <td>{{ r.last_update|dt }}</td></tr>
+{% else %}<tr><td colspan="11" class="muted">No detection rules catalogued yet. Run <code>haidr-tix detections validate</code>.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
