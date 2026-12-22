@@ -60,7 +60,8 @@ dev = [
 haidr-tix = "haidr_tix.cli.main:main"
 
 [project.urls]
-Homepage = "https://haidr.net"
+Homepage = "https://tix.haidr.net"
+Ecosystem = "https://haidr.net"
 Source = "https://github.com/zeeshanali/HAIDR-TIX"
 Issues = "https://github.com/zeeshanali/HAIDR-TIX/issues"
 Documentation = "https://github.com/zeeshanali/HAIDR-TIX/tree/main/docs"

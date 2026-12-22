@@ -34,7 +34,7 @@ import uuid
 NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://haidr.net/haidr-tix")
 
 API_ROOT_TITLE = "HAIDR"
-API_ROOT_DESCRIPTION = "HAIDR-TIX threat intelligence collections (https://haidr.net)"
+API_ROOT_DESCRIPTION = "HAIDR-TIX threat intelligence collections (https://tix.haidr.net)"
 
 #: name -> (title, description). Keep in sync with haidr_tix.taxii.collections.HAIDR_COLLECTIONS.
 COLLECTIONS: dict[str, tuple[str, str]] = {

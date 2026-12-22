@@ -51,7 +51,7 @@ class Settings(BaseSettings):
     metrics_textfile: Path | None = None
 
     # outbound HTTP defaults; sources may tighten them
-    http_user_agent: str = f"haidr-tix/{__version__} (+https://haidr.net)"
+    http_user_agent: str = f"haidr-tix/{__version__} (+https://tix.haidr.net)"
     http_connect_timeout_seconds: float = 10.0
     http_read_timeout_seconds: float = 30.0
     http_total_deadline_seconds: float = 300.0

@@ -1,6 +1,6 @@
 """HAIDR-TIX: HAIDR Threat Intelligence Exchange.
 
-Part of the HAIDR ecosystem (https://haidr.net).
+Website: https://tix.haidr.net. Part of the HAIDR ecosystem (https://haidr.net).
 
 The stable public Python API is exactly the set of names in ``__all__``. Everything
 else in the package is internal and may change without notice. Names are imported

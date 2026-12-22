@@ -55,7 +55,7 @@ def build_manifest(
         "schema": MANIFEST_SCHEMA,
         "release_id": release_id,
         "created": created,
-        "tool": {"name": "haidr-tix", "version": __version__, "homepage": "https://haidr.net"},
+        "tool": {"name": "haidr-tix", "version": __version__, "homepage": "https://tix.haidr.net"},
         "collections": collections,
         "files": file_entries(root),
         "attributions": sorted(set(attributions)),

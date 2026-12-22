@@ -21,7 +21,7 @@ from haidr_tix.cli import (
 
 app = typer.Typer(
     name="haidr-tix",
-    help="HAIDR-TIX: defensive threat intelligence exchange (STIX 2.1 / TAXII 2.1). https://haidr.net",
+    help="HAIDR-TIX: defensive threat intelligence exchange (STIX 2.1 / TAXII 2.1). https://tix.haidr.net",
     no_args_is_help=True,
     pretty_exceptions_show_locals=False,
 )

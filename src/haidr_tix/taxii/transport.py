@@ -131,7 +131,7 @@ class Taxii2ClientTransport:
             user=user,
             password=password,
             verify=verify,
-            user_agent=f"haidr-tix/{__version__} (+https://haidr.net)",
+            user_agent=f"haidr-tix/{__version__} (+https://tix.haidr.net)",
             version="2.1",
             auth=auth,
         )

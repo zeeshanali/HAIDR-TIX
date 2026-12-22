@@ -72,7 +72,7 @@ def build_server(tools: IntelTools) -> Any:
     server = server_cls(
         name="haidr-tix",
         instructions=(
-            "Read-only HAIDR-TIX threat intelligence (https://haidr.net). Results are approved "
+            "Read-only HAIDR-TIX threat intelligence (https://tix.haidr.net). Results are approved "
             "intelligence with provenance; recommendations are advisory and never enforcement decisions."
         ),
     )

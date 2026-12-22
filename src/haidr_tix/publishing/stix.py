@@ -124,7 +124,7 @@ def haidr_identity() -> dict[str, Any]:
         name=HAIDR_IDENTITY_NAME,
         identity_class="system",
         description="HAIDR Threat Intelligence Exchange, part of the HAIDR ecosystem (https://haidr.net).",
-        contact_information="https://haidr.net",
+        contact_information="https://tix.haidr.net",
     )
     return _to_dict(obj)
 

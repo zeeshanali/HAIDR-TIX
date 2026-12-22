@@ -33,8 +33,8 @@ taxii2:
       db_connection: sqlite:////data/opentaxii-data.db
       create_tables: yes
   title: "HAIDR-TIX TAXII 2.1"
-  description: "Governed threat intelligence collections published by HAIDR-TIX (https://haidr.net)."
-  contact: "https://haidr.net"
+  description: "Governed threat intelligence collections published by HAIDR-TIX (https://tix.haidr.net)."
+  contact: "https://tix.haidr.net"
   # Discovery requires authentication; collections decide their own read access.
   public_discovery: false
   # 10 MiB per request. HAIDR-TIX reads this value from the API root and splits
