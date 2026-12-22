@@ -172,6 +172,30 @@ def test_behavioral_objects() -> None:
         build_bundle([], [amber_obj], collection=PUBLIC)
 
 
+def test_upstream_objects_with_empty_or_null_properties_are_pruned() -> None:
+    """Sources ship ``aliases: []`` and nulls, which STIX 2.1 forbids; the bundle must stay valid."""
+    tool = {
+        "type": "tool",
+        "spec_version": "2.1",
+        "id": "tool--0c7b5b88-8ff7-4a4d-aa9d-feb398cd0070",
+        "created": "2026-11-01T00:00:00.000Z",
+        "modified": "2026-11-02T00:00:00.000Z",
+        "name": "synthetic-framework",
+        "aliases": [],
+        "description": None,
+        "tool_types": ["exploitation"],
+        "kill_chain_phases": [{}],
+        "external_references": [{"source_name": "example", "url": "https://example.com/r", "hashes": {}}],
+    }
+    result = build_bundle_report([], [tool], collection=PUBLIC)
+    (out,) = [o for o in result.bundle["objects"] if o["type"] == "tool"]
+    assert "aliases" not in out and "description" not in out and "kill_chain_phases" not in out
+    assert out["tool_types"] == ["exploitation"]
+    assert out["external_references"] == [{"source_name": "example", "url": "https://example.com/r"}]
+    report = validate_stix_bundle(result.bundle, public=True, strict=True)
+    assert report.ok, report.errors
+
+
 def test_validator_detects_problems() -> None:
     bundle = build_bundle([make_record()], collection=PUBLIC)
     ind = next(o for o in bundle["objects"] if o["type"] == "indicator")

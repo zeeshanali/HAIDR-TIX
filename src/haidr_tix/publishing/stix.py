@@ -273,6 +273,21 @@ def indicator_from_record(record: ExportRecord) -> dict[str, Any]:
     return _to_dict(Indicator(allow_custom=True, **kwargs))
 
 
+def _prune_empty(value: Any) -> Any:
+    """Drop null, empty-list and empty-object properties, recursively.
+
+    STIX 2.1 forbids empty lists and null values, but upstream sources ship them (for
+    example ``"aliases": []``). Pruning keeps HAIDR-TIX output valid whatever a source sent.
+    """
+    if isinstance(value, Mapping):
+        pruned = {k: _prune_empty(v) for k, v in value.items()}
+        return {k: v for k, v in pruned.items() if v is not None and v != [] and v != {}}
+    if isinstance(value, list):
+        items = [_prune_empty(v) for v in value]
+        return [v for v in items if v is not None and v != [] and v != {}]
+    return value
+
+
 def _object_sort_key(obj: Mapping[str, Any]) -> tuple[int, str, str, str]:
     rank = {"identity": 0, "extension-definition": 1, "marking-definition": 2, "indicator": 3}.get(
         obj["type"], 4
@@ -328,7 +343,7 @@ def build_bundle_report(
         out[marking.id] = _to_dict(marking)
 
     for raw in objects:
-        obj = dict(raw)
+        obj = _prune_empty(raw)
         otype = str(obj.get("type", ""))
         oid = str(obj.get("id", ""))
         if otype not in STANDARD_STIX_TYPES or not oid.startswith(f"{otype}--"):
