@@ -1,0 +1,110 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "haidr-tix"
+dynamic = ["version"]
+description = "HAIDR Threat Intelligence Exchange: defensive STIX 2.1 / TAXII 2.1 intelligence and detection-as-code for AI-assisted offensive frameworks."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.12"
+authors = [{ name = "The HAIDR-TIX Authors" }]
+keywords = ["threat-intelligence", "stix", "taxii", "sentinel", "detection-engineering", "cti", "security"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Information Technology",
+  "Intended Audience :: System Administrators",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Typing :: Typed",
+]
+dependencies = [
+  "stix2>=3.0.1",
+  "stix2-validator>=3.2",
+  "taxii2-client>=2.3",
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "jinja2>=3.1.4",
+  "python-multipart>=0.0.9",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "sqlalchemy>=2.0.30",
+  "alembic>=1.13",
+  "httpx>=0.27",
+  "typer>=0.12",
+  "pyyaml>=6.0.1",
+  "prometheus-client>=0.20",
+  "cryptography>=42",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+mcp = ["mcp>=1.2"]
+dev = [
+  "pytest>=8",
+  "pytest-cov>=5",
+  "respx>=0.21",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "types-PyYAML",
+  "pip-audit>=2.7",
+  "build>=1.2",
+]
+
+[project.scripts]
+haidr-tix = "haidr_tix.cli.main:main"
+
+[project.urls]
+Homepage = "https://haidr.net"
+Source = "https://github.com/zeeshanali/HAIDR-TIX"
+Issues = "https://github.com/zeeshanali/HAIDR-TIX/issues"
+Documentation = "https://github.com/zeeshanali/HAIDR-TIX/tree/main/docs"
+
+[tool.hatch.version]
+path = "src/haidr_tix/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/haidr_tix"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/", "tests/", "config/", "schemas/", "migrations/", "detections/", "docs/", "alembic.ini", "*.md", "LICENSE", "NOTICE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+  "integration: needs local services (e.g. the staging OpenTAXII server); skipped unless enabled",
+  "network: performs real outbound network reads; skipped unless HAIDR_TIX_TEST_NETWORK=1",
+  "postgres: needs a PostgreSQL URL in HAIDR_TIX_TEST_POSTGRES_URL",
+]
+filterwarnings = ["ignore::DeprecationWarning:stix2.*", "ignore::DeprecationWarning:taxii2client.*"]
+
+[tool.coverage.run]
+source = ["haidr_tix"]
+branch = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "C4", "SIM", "RUF"]
+ignore = ["S101", "S311", "RUF012", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "B"]
+"src/haidr_tix/__init__.py" = ["F401"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["haidr_tix"]
+mypy_path = "src"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true

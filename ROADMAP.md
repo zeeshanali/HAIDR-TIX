@@ -15,15 +15,20 @@ items. It is updated at the end of every phase.
 | 5 | STIX 2.1 normalization and publication | ⏳ Planned | |
 | 6 | TAXII 2.1 exchange (OpenTAXII staging) | ⏳ Planned | |
 | 7 | Microsoft Sentinel integration | ⏳ Planned | |
-| 8 | Secondary integrations (proposed) | ⏳ Planned | |
-| 9 | Deployment and operations (proposed) | ⏳ Planned | |
-| 10 | Release readiness (proposed) | ⏳ Planned | |
+| 8 | Multi-cloud security adapters | ⏳ Planned | |
+| 9 | Detection-rule repository | ⏳ Planned | |
+| 10 | Administration dashboard and REST API | ⏳ Planned | |
+| 11 | HAIDR integration and optional AI capabilities | ⏳ Planned | |
+| 12 | Deployment architecture | ⏳ Planned | |
+| 13 | Testing and quality assurance | ⏳ Planned | |
+| 14 | Open-source release preparation (v0.1.0 RC) | ⏳ Planned | |
 
 ## Test results log
 
 | Date | Phase | Command | Result |
 |---|---|---|---|
 | 2026-12-22 | 0 | n/a (documentation only) | n/a |
+| 2026-12-22 | kernel | `pytest -q tests` / `ruff check src tests` | 81 passed / all checks passed |
 
 ## Open items
 
@@ -48,4 +53,4 @@ implicit. **OI** = open item.
 | OI-14 | The FBI PSA cited by ThreatDefence ("I-120526-PSA") has not been checked against the original. | Analyst | Open |
 
 ## Limitations (current)
-- No code yet beyond the scaffold.
+- Kernel only: domain types, normalization, validation, schema, lock, audit, logging, metrics.

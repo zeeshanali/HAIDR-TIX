@@ -130,21 +130,46 @@ list the remaining limitations.
 - **Honesty rule:** rules are marked `status: experimental` until they have been run
   against real telemetry in a staging workspace.
 
-### Phase 8 (proposed): Secondary integrations
-- Reviewable packages for Defender XDR, Azure Firewall, Azure WAF, Google Cloud Armor,
-  AWS WAF, Wazuh, Splunk, Elastic, MISP, OpenCTI and Suricata.
-- Only eligible high-confidence observables go into enforcement packages, and each
-  package respects that platform's size limits.
+### Phase 8: Multi-cloud security adapters
+- A standard adapter interface covering configuration validation, transformation, compatibility checks,
+  dry-run, proposed-change comparison, error handling, audit logging, expiration and rollback planning.
+- Google Cloud Armor (address groups, IPv4/IPv6, preview-mode rule proposals), AWS WAFv2 (separate IPv4/IPv6
+  IP sets, REGIONAL/CLOUDFRONT, count mode, optimistic locking via LockToken), Azure Firewall (IP Groups,
+  domain-rule proposals, threat-intelligence and IDPS policy assessment, log correlation), Azure WAF
+  (Application Gateway and Front Door custom rules that preserve managed rules), Wazuh (CDB lists, rules,
+  synthetic log validation) and generic outputs (TAXII, STIX, REST, CSV, JSON, IP and domain lists).
+- Write adapters are disabled by default. No adapter ever syncs unverified intelligence into a blocking
+  policy.
 
-### Phase 9 (proposed): Deployment and operations
-- Docker image and Compose stack (PostgreSQL, API, worker, OpenTAXII, reverse proxy),
-  Kubernetes CronJobs, systemd timers, and cloud scheduled-job examples.
-- Prometheus metrics, a Grafana dashboard, health checks, backup and restore runbooks.
+### Phase 9: Detection-rule repository
+- Detection-as-code for KQL, Sigma, Suricata, Zeek, YARA, Azure WAF and Wazuh, with full per-rule metadata.
+- An update workflow: check approved upstreams, detect changes, download only approved artifacts, verify
+  integrity and licence, validate syntax, run tests, produce a change report and a review branch or PR,
+  then promote after approval. Third-party rules with unclear rights are referenced, not copied.
 
-### Phase 10 (proposed): Release readiness
-- Security review, SBOM, CI (lint, tests, build), signed release process, and complete
-  contributor documentation.
-- A public release happens only with explicit approval.
+### Phase 10: Administration dashboard and REST API
+- A lightweight server-rendered dashboard covering sources, intelligence, signatures, publication and
+  system views, plus a documented FastAPI REST API with role-based access. Public feed access is kept
+  apart from administration and customer data.
+
+### Phase 11: HAIDR integration and optional AI capabilities
+- A read-only MCP server and API adapter for authorised agents.
+- Optional, provider-agnostic analysis interfaces whose output is advisory only. The core works without
+  them.
+
+### Phase 12: Deployment architecture
+- A: local Docker Compose with a one-command fixture demo. B: self-hosted Linux. C: Azure. D: AWS.
+  E: Google Cloud. F: Kubernetes. Templates are labelled with their integration-test status. Nothing is
+  provisioned without permission.
+
+### Phase 13: Testing and quality assurance
+- The full test matrix from the brief, with every capability labelled unit-tested, integration-tested,
+  mock-tested or untested.
+
+### Phase 14: Open-source release preparation
+- Release documentation set, GitHub Actions (lint, types, tests, coverage, dependency, secret and image
+  scanning, SBOM, reproducible build, signed release manifests), and the v0.1.0 release candidate.
+- **No tag or public release without approval.**
 
 ## Approval gates
 
