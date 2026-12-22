@@ -1,0 +1,102 @@
+id: da3f2d6c-3147-580f-9c94-05cc7c545252
+name: HAIDR-TIX - Web requests with user agents matching HAIDR-TIX indicators
+description: |
+  Matches IIS, App Service and Application Gateway access logs against HAIDR-TIX user-agent
+  indicators. Exact indicators use STIX equality patterns; prefix indicators use STIX LIKE
+  patterns ending in '%' (e.g. a framework's default user agent family). User agents are easy
+  to change, so a miss is not evidence of absence; treat matches as strong leads.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: ThreatIntelligenceTaxii
+    dataTypes:
+      - ThreatIntelIndicators
+  - connectorId: AzureMonitor(IIS)
+    dataTypes:
+      - W3CIISLog
+  - connectorId: WAF
+    dataTypes:
+      - AGWAccessLogs
+queryFrequency: PT1H
+queryPeriod: P14D
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Reconnaissance
+  - InitialAccess
+relevantTechniques:
+  - T1595
+  - T1190
+query: |
+  let MinConfidence = 50;
+  let LookbackTI = 14d;
+  let LookbackLogs = 1h;
+  let HaidrIdentity = "identity--eea46028-4a0c-5662-8b80-68cd56fecc09";
+  let UaIndicators = ThreatIntelIndicators
+      | where TimeGenerated > ago(LookbackTI)
+      | summarize arg_max(TimeGenerated, *) by Id
+      | where IsActive == true and Revoked == false and IsDeleted == false
+      | where isnull(ValidUntil) or ValidUntil > now()
+      | where Confidence >= MinConfidence
+      | where tostring(Data.created_by_ref) == HaidrIdentity
+      | where Pattern has "request_header.'User-Agent'"
+      | extend UA_Exact = extract(@"User-Agent'\s*=\s*'([^']*)'", 1, Pattern),
+          UA_Prefix = extract(@"User-Agent'\s+LIKE\s+'([^'%]*)%'", 1, Pattern)
+      | where isnotempty(UA_Exact) or strlen(UA_Prefix) >= 4
+      | project IndicatorId = Id, UA_Exact, UA_Prefix, Confidence, IndicatorName = tostring(Data.name),
+          JoinKey = 1;
+  let WebRequests = union isfuzzy=true
+      (W3CIISLog
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, ClientIP = cIP, UserAgent = replace_string(csUserAgent, "+", " "),
+              Path = csUriStem, Status = tostring(scStatus), Target = Computer, LogSource = "IIS"),
+      (AppServiceHTTPLogs
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, ClientIP = CIp, UserAgent, Path = CsUriStem, Status = tostring(ScStatus),
+              Target = CsHost, LogSource = "AppService"),
+      (AGWAccessLogs
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, ClientIP = ClientIp, UserAgent, Path = RequestUri,
+              Status = tostring(HttpStatus), Target = Host, LogSource = "ApplicationGateway");
+  WebRequests
+  | where isnotempty(UserAgent)
+  | summarize Requests = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+      Paths = make_set(Path, 20), Statuses = make_set(Status, 10), Targets = make_set(Target, 10)
+      by ClientIP, UserAgent, LogSource
+  | extend JoinKey = 1
+  | join kind=inner UaIndicators on JoinKey
+  | where UserAgent == UA_Exact or (isnotempty(UA_Prefix) and UserAgent startswith UA_Prefix)
+  | project FirstSeen, LastSeen, ClientIP, UserAgent, LogSource, Requests, Paths, Statuses, Targets,
+      IndicatorId, IndicatorName, Confidence
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIP
+customDetails:
+  UserAgent: UserAgent
+  IndicatorId: IndicatorId
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0003
+  version: 1.0.0
+  title: HAIDR-TIX - Web requests with user agents matching HAIDR-TIX indicators
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai, pentagi, hexstrike, strix]
+  behavior: HTTP requests whose User-Agent equals or starts with a published AOF user-agent indicator.
+  required_telemetry: [ThreatIntelIndicators, W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs]
+  severity: medium
+  confidence: medium
+  attack_techniques: [T1595, T1190]
+  false_positives:
+    - Authorised testing with the same frameworks (security teams use these tools too).
+    - Generic tooling user agents are excluded from HAIDR-TIX indicators by validation, but custom proxies may rewrite user agents.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

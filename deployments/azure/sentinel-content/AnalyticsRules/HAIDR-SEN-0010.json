@@ -1,0 +1,100 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0010",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "d7b3c945e080588937eb434422ea15b02be76b2ae2aadc8fe1dcf99d411de0a2",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/465f6ec0-6948-59a5-aa59-59bb30912ef9')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/465f6ec0-6948-59a5-aa59-59bb30912ef9')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Same identity adds application credentials and grants privileges within an hour",
+        "description": "Flags users or applications that, within the same hour, both add or change application or\nservice principal credentials and assign directory roles, app role assignments or delegated\npermission grants. Agentic tooling operating with stolen application credentials has added\ncredentials to applications and escalated privileges, including self-assigned admin roles.",
+        "severity": "High",
+        "enabled": false,
+        "query": "let PrivilegeOperations = dynamic([\"Add member to role\", \"Add eligible member to role\",\n    \"Add app role assignment to service principal\", \"Add delegated permission grant\",\n    \"Consent to application\"]);\nAuditLogs\n| where TimeGenerated > ago(2h)\n| where Result =~ \"success\"\n| extend Stage = case(\n    OperationName == \"Add service principal credentials\"\n        or OperationName has \"Certificates and secrets management\", \"credential\",\n    OperationName in (PrivilegeOperations), \"privilege\",\n    \"\")\n| where isnotempty(Stage)\n| extend ActorUpn = tostring(InitiatedBy.user.userPrincipalName),\n    ActorAppId = tostring(InitiatedBy.app.appId),\n    ActorServicePrincipalId = tostring(InitiatedBy.app.servicePrincipalId),\n    ActorIP = tostring(InitiatedBy.user.ipAddress),\n    TargetName = tostring(TargetResources[0].displayName)\n| extend Actor = coalesce(ActorUpn, ActorServicePrincipalId, ActorAppId)\n| where isnotempty(Actor)\n| summarize Stages = make_set(Stage), Operations = make_set(OperationName, 10),\n    Targets = make_set(TargetName, 20), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by Actor, ActorUpn, ActorAppId, ActorIP, bin(TimeGenerated, 1h)\n| where array_length(Stages) == 2",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT2H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Persistence",
+          "PrivilegeEscalation"
+        ],
+        "techniques": [
+          "T1098"
+        ],
+        "subTechniques": [
+          "T1098.001",
+          "T1098.003"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "ActorUpn"
+              }
+            ]
+          },
+          {
+            "entityType": "CloudApplication",
+            "fieldMappings": [
+              {
+                "identifier": "AppId",
+                "columnName": "ActorAppId"
+              }
+            ]
+          },
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "ActorIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Actor": "Actor"
+        }
+      }
+    }
+  ]
+}

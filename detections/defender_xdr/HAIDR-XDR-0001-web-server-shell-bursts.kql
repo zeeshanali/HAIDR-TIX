@@ -1,0 +1,18 @@
+// HAIDR-TIX hunting query HAIDR-XDR-0001
+// Web/application server processes starting many distinct shell or download-tool commands.
+// Status: experimental - statically validated only, not yet run against live telemetry.
+// HAIDR-TIX: https://tix.haidr.net - part of the HAIDR ecosystem: https://haidr.net
+let Lookback = 7d;
+let MinDistinctCommands = 5;
+let WebServers = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node", "tomcat"]);
+let ShellsAndTools = dynamic(["sh", "bash", "dash", "zsh", "cmd.exe", "powershell.exe", "pwsh", "pwsh.exe",
+    "curl", "wget", "nc", "ncat", "socat", "certutil.exe", "python", "python3", "perl"]);
+DeviceProcessEvents
+| where Timestamp > ago(Lookback)
+| where InitiatingProcessFileName in~ (WebServers) or InitiatingProcessFileName startswith "php"
+| where FileName in~ (ShellsAndTools)
+| summarize DistinctCommands = dcount(ProcessCommandLine), Tools = make_set(FileName, 20),
+    SampleCommands = make_set(ProcessCommandLine, 10), FirstSeen = min(Timestamp), LastSeen = max(Timestamp)
+    by DeviceId, DeviceName, InitiatingProcessFileName, Window = bin(Timestamp, 10m)
+| where DistinctCommands >= MinDistinctCommands
+| order by DistinctCommands desc

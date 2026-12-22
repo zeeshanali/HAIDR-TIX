@@ -1,0 +1,119 @@
+id: 2e7fb9da-922f-5e7c-bb4b-a7003f8c95b7
+name: HAIDR-TIX - DNS or web traffic matching HAIDR-TIX domain or URL indicators
+description: |
+  Matches Azure Firewall application and DNS logs, Defender for Endpoint network events and
+  CEF proxy logs against the latest version of active, unexpired, unrevoked HAIDR-TIX domain
+  and URL indicators. Domain indicators match the exact host; URL indicators match requests
+  whose URL starts with the indicator URL.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: ThreatIntelligenceTaxii
+    dataTypes:
+      - ThreatIntelIndicators
+  - connectorId: AzureFirewall
+    dataTypes:
+      - AZFWApplicationRule
+      - AZFWDnsQuery
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+      - DeviceNetworkEvents
+  - connectorId: CefAma
+    dataTypes:
+      - CommonSecurityLog
+queryFrequency: PT1H
+queryPeriod: P14D
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - CommandAndControl
+  - Exfiltration
+relevantTechniques:
+  - T1071
+  - T1567
+query: |
+  let MinConfidence = 80;
+  let LookbackTI = 14d;
+  let LookbackLogs = 1h;
+  let HaidrIdentity = "identity--eea46028-4a0c-5662-8b80-68cd56fecc09";
+  let LocalAllowList = dynamic([]); // reviewed local exceptions
+  let HaidrDomainUrlIndicators = ThreatIntelIndicators
+      | where TimeGenerated > ago(LookbackTI)
+      | summarize arg_max(TimeGenerated, *) by Id
+      | where IsActive == true and Revoked == false and IsDeleted == false
+      | where isnull(ValidUntil) or ValidUntil > now()
+      | where Confidence >= MinConfidence
+      | where tostring(Data.created_by_ref) == HaidrIdentity
+      | where ObservableKey in ("domain-name:value", "url:value")
+      | extend TI_Type = iff(ObservableKey == "url:value", "url", "domain"),
+          TI_Value = tolower(ObservableValue)
+      | where TI_Value !in (LocalAllowList)
+      | extend TI_Host = iff(TI_Type == "url", tolower(tostring(parse_url(TI_Value).Host)), TI_Value)
+      | project IndicatorId = Id, TI_Type, TI_Value, TI_Host, Confidence, ValidUntil,
+          IndicatorName = tostring(Data.name);
+  let Telemetry = union isfuzzy=true
+      (AZFWApplicationRule
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, SourceIP = SourceIp, Host = tolower(Fqdn), Url = tolower(TargetUrl),
+              LogSource = "AzureFirewallApplication", Action, DeviceName = ""),
+      (AZFWDnsQuery
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, SourceIP = SourceIp, Host = trim_end(@"\.", tolower(QueryName)), Url = "",
+              LogSource = "AzureFirewallDns", Action = "", DeviceName = ""),
+      (DeviceNetworkEvents
+          | where TimeGenerated > ago(LookbackLogs) and isnotempty(RemoteUrl)
+          | extend NormalisedUrl = iff(RemoteUrl startswith "http", RemoteUrl, strcat("http://", RemoteUrl))
+          | project TimeGenerated, SourceIP = LocalIP, Host = tolower(tostring(parse_url(NormalisedUrl).Host)),
+              Url = tolower(RemoteUrl), LogSource = "DefenderForEndpoint", Action = ActionType, DeviceName),
+      (CommonSecurityLog
+          | where TimeGenerated > ago(LookbackLogs)
+          | project TimeGenerated, SourceIP, Host = tolower(DestinationHostName), Url = tolower(RequestURL),
+              LogSource = strcat(DeviceVendor, " ", DeviceProduct), Action = DeviceAction, DeviceName = "");
+  Telemetry
+  | where isnotempty(Host)
+  | join kind=inner HaidrDomainUrlIndicators on $left.Host == $right.TI_Host
+  | where TI_Type == "domain" or (isnotempty(Url) and Url startswith TI_Value)
+  | summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Events = count(),
+      LogSources = make_set(LogSource, 10), Devices = make_set(DeviceName, 10)
+      by SourceIP, Host, TI_Type, TI_Value, IndicatorId, IndicatorName, Confidence, ValidUntil
+  | extend DomainName = Host, MatchedUrl = iff(TI_Type == "url", TI_Value, "")
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: SourceIP
+  - entityType: DNS
+    fieldMappings:
+      - identifier: DomainName
+        columnName: DomainName
+  - entityType: URL
+    fieldMappings:
+      - identifier: Url
+        columnName: MatchedUrl
+customDetails:
+  IndicatorId: IndicatorId
+  IndicatorType: TI_Type
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0002
+  version: 1.0.0
+  title: HAIDR-TIX - DNS or web traffic matching HAIDR-TIX domain or URL indicators
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai, pentagi, hexstrike, strix, cairn]
+  behavior: DNS lookups or HTTP(S) requests to domains and URLs associated with AOF infrastructure.
+  required_telemetry: [ThreatIntelIndicators, AZFWApplicationRule, AZFWDnsQuery, DeviceNetworkEvents, CommonSecurityLog]
+  severity: medium
+  confidence: medium
+  attack_techniques: [T1071, T1567]
+  false_positives:
+    - Domains on shared hosting are excluded from the curated tier, but subdomain takeovers and re-registered domains can still match.
+    - Security tooling, sandboxes or analysts resolving indicators during investigation.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.
+  references:
+    - https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/threatintelindicators

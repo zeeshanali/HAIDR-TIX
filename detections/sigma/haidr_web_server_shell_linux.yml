@@ -1,0 +1,53 @@
+title: HAIDR-TIX - Linux web server spawns shell or download tool
+id: 1b9e373f-a1f3-57ba-b9a0-1b044fb17be4
+status: experimental
+description: |
+    Detects Linux web or application server processes starting shells, interpreters or download tools,
+    as seen when agentic offensive frameworks drive web shells or exploit remote code execution.
+    Part of HAIDR-TIX (https://tix.haidr.net). Statically validated only.
+references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+author: HAIDR-TIX contributors
+date: 2026-12-22
+tags:
+    - attack.execution
+    - attack.t1059.004
+    - attack.persistence
+    - attack.t1505.003
+logsource:
+    product: linux
+    category: process_creation
+detection:
+    selection_parent_basic:
+        ParentImage|endswith:
+            - '/httpd'
+            - '/apache2'
+            - '/nginx'
+            - '/lighttpd'
+            - '/java'
+            - '/node'
+    selection_parent_php:
+        ParentImage|contains: '/php'
+    selection_child:
+        Image|endswith:
+            - '/sh'
+            - '/bash'
+            - '/dash'
+            - '/zsh'
+            - '/curl'
+            - '/wget'
+            - '/nc'
+            - '/ncat'
+            - '/socat'
+            - '/python'
+            - '/python3'
+            - '/perl'
+    filter_healthcheck:
+        CommandLine|contains:
+            - 'healthcheck'
+            - 'logrotate'
+    condition: 1 of selection_parent_* and selection_child and not filter_healthcheck
+falsepositives:
+    - Applications that legitimately shell out (CGI scripts, build servers on Java or Node.js)
+    - Package and plugin installers run through a web interface
+level: high

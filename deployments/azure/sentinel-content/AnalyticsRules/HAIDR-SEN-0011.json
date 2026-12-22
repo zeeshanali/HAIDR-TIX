@@ -1,0 +1,92 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0011",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry. Claim column names vary by tenant; verify them.",
+      "sourceSha256": "59e0cd31d8cc373a3bb6d95aa489fe884114cfc2ddd2ff40b1febc6fabb4f105",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/a547782f-62b9-5b5e-93aa-ed91b08cd7ba')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/a547782f-62b9-5b5e-93aa-ed91b08cd7ba')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Unusual Key Vault secret enumeration compared with the caller's baseline",
+        "description": "Flags callers whose Key Vault list/get operations in the last hour far exceed their own\n14-day hourly baseline, or who touch several vaults at once. Agentic frameworks map the\npermissions of stolen credentials and harvest secrets quickly. Requires Key Vault diagnostic\nlogs (AuditEvent) in the AzureDiagnostics table.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let Window = 1h;\nlet Lookback = 14d;\nlet MinOperations = 25;\nlet BaselineMultiplier = 10.0;\nlet MinVaults = 3;\nlet KvOperations = dynamic([\"SecretList\", \"SecretGet\", \"SecretListVersions\", \"KeyList\", \"CertificateList\",\n    \"CertificateGet\"]);\nlet KvEvents = AzureDiagnostics\n    | where TimeGenerated > ago(Lookback)\n    | where ResourceProvider == \"MICROSOFT.KEYVAULT\" and OperationName in (KvOperations)\n    | extend Caller = coalesce(\n        tostring(column_ifexists(\"identity_claim_http_schemas_xmlsoap_org_ws_2005_05_identity_claims_upn_s\", \"\")),\n        tostring(column_ifexists(\"identity_claim_appid_g\", \"\")),\n        tostring(column_ifexists(\"identity_claim_oid_g\", \"\")),\n        CallerIPAddress);\nlet Baseline = KvEvents\n    | where TimeGenerated <= ago(Window)\n    | summarize BaselineHourly = count() / (14.0 * 24) by Caller;\nKvEvents\n| where TimeGenerated > ago(Window)\n| summarize Operations = count(), Vaults = dcount(Resource), VaultNames = make_set(Resource, 20),\n    OperationNames = make_set(OperationName), CallerIPs = make_set(CallerIPAddress, 10),\n    ResourceIds = make_set(ResourceId, 10)\n    by Caller\n| join kind=leftouter Baseline on Caller\n| extend BaselineHourly = coalesce(BaselineHourly, 0.0)\n| where (Operations >= MinOperations and Operations > BaselineMultiplier * BaselineHourly) or Vaults >= MinVaults\n| extend CallerIP = tostring(CallerIPs[0]), VaultResourceId = tostring(ResourceIds[0])\n| project Caller, Operations, BaselineHourly, Vaults, VaultNames, OperationNames, CallerIP, VaultResourceId",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "CredentialAccess",
+          "Discovery"
+        ],
+        "techniques": [
+          "T1555",
+          "T1580"
+        ],
+        "subTechniques": [
+          "T1555.006"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "CallerIP"
+              }
+            ]
+          },
+          {
+            "entityType": "AzureResource",
+            "fieldMappings": [
+              {
+                "identifier": "ResourceId",
+                "columnName": "VaultResourceId"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Caller": "Caller",
+          "Operations": "Operations"
+        }
+      }
+    }
+  ]
+}

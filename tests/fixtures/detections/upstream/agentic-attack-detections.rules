@@ -1,0 +1,4 @@
+# Synthetic upstream release for tests. Not real upstream content.
+alert http any any -> any any (msg:"UPSTREAM test user agent"; http.user_agent; content:"example-agent/"; startswith; sid:2100001; rev:1;)
+alert http any any -> any any (msg:"UPSTREAM test host"; http.host; content:"bad.example.org"; sid:2100002; rev:1;)
+drop http any any -> any any (msg:"UPSTREAM test enforcement rule"; http.uri; content:"/probe"; sid:2100003; rev:1;)

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0006",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "c0a9ee5d4a845f58521c11ddafcbc62a35270bfc56eb3195f66a9d44eeca5cd7",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/c2355762-68ef-5dd3-a4ab-43189c1ceb25')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/c2355762-68ef-5dd3-a4ab-43189c1ceb25')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Password spray from a single source with follow-on success",
+        "description": "Flags source IPs that fail interactive sign-ins for many distinct accounts within an hour,\nand highlights any successful sign-in from the same IP. Agentic frameworks have been used to\naccelerate password spraying against Microsoft Entra ID; the behaviour is framework-agnostic.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let MinFailedAccounts = 10;\nlet SprayErrors = dynamic([\"50126\", \"50053\", \"50055\", \"50057\"]); // bad password, locked, expired, disabled\nSigninLogs\n| where TimeGenerated > ago(1h)\n| where ResultType in (SprayErrors) or ResultType == \"0\"\n| summarize Attempts = count(), Accounts = dcount(UserPrincipalName),\n    FailedAccounts = dcountif(UserPrincipalName, ResultType != \"0\"),\n    Successes = countif(ResultType == \"0\"),\n    SucceededAccounts = make_set_if(UserPrincipalName, ResultType == \"0\", 20),\n    Apps = make_set(AppDisplayName, 10), UserAgents = make_set(UserAgent, 10),\n    FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by IPAddress\n| where FailedAccounts >= MinFailedAccounts\n| extend SuccessAfterSpray = Successes > 0\n| extend AccountUpn = tostring(SucceededAccounts[0])",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "CredentialAccess"
+        ],
+        "techniques": [
+          "T1110"
+        ],
+        "subTechniques": [
+          "T1110.003"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "IPAddress"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "AccountUpn"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "FailedAccounts": "FailedAccounts",
+          "SuccessAfterSpray": "SuccessAfterSpray"
+        }
+      }
+    }
+  ]
+}

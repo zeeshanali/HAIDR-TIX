@@ -1,0 +1,85 @@
+id: 3867f466-3313-5b45-ad48-f9afc142430a
+name: HAIDR-TIX - Web server reaching webhook, tunnel or file-sharing services
+description: |
+  Flags outbound connections from web/application server processes, or from shells and download
+  tools they started, to public webhook, request-capture, tunnelling and file-sharing services.
+  Agentic frameworks have used rotating webhook URLs to deliver scripts and return command
+  output, and public webhook services for exfiltration. Servers rarely need these services.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+      - DeviceNetworkEvents
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - CommandAndControl
+  - Exfiltration
+relevantTechniques:
+  - T1102.002
+  - T1567.004
+  - T1105
+query: |
+  let WebServers = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node", "tomcat"]);
+  let Tools = dynamic(["sh", "bash", "cmd.exe", "powershell.exe", "pwsh", "curl", "wget", "certutil.exe",
+      "python", "python3", "perl", "nc", "ncat"]);
+  let SuspiciousServices = dynamic(["webhook.site", "pipedream.net", "requestbin.net", "interact.sh",
+      "oast.fun", "oast.pro", "oast.live", "burpcollaborator.net", "ngrok.io", "ngrok-free.app",
+      "trycloudflare.com", "transfer.sh", "file.io", "pastebin.com", "paste.ee", "api.telegram.org",
+      "discord.com"]);
+  DeviceNetworkEvents
+  | where TimeGenerated > ago(1h)
+  | where isnotempty(RemoteUrl)
+  | where InitiatingProcessFileName in~ (WebServers) or InitiatingProcessFileName startswith "php"
+      or (InitiatingProcessFileName in~ (Tools)
+          and (InitiatingProcessParentFileName in~ (WebServers) or InitiatingProcessParentFileName startswith "php"))
+  | where RemoteUrl has_any (SuspiciousServices)
+  | summarize Connections = count(), RemoteUrls = make_set(RemoteUrl, 20), RemoteIPs = make_set(RemoteIP, 20),
+      Processes = make_set(InitiatingProcessFileName, 10),
+      CommandLines = make_set(InitiatingProcessCommandLine, 10),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+      by DeviceId, DeviceName
+  | extend RemoteUrl = tostring(RemoteUrls[0]), RemoteIP = tostring(RemoteIPs[0])
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: DeviceName
+  - entityType: URL
+    fieldMappings:
+      - identifier: Url
+        columnName: RemoteUrl
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: RemoteIP
+customDetails:
+  Connections: Connections
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0009
+  version: 1.0.0
+  title: HAIDR-TIX - Web server reaching webhook, tunnel or file-sharing services
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai]
+  behavior: Unexpected outbound traffic from web servers to webhook, tunnel and paste/file-sharing services.
+  required_telemetry: [DeviceNetworkEvents]
+  severity: medium
+  confidence: medium
+  attack_techniques: [T1102.002, T1567.004, T1105]
+  false_positives:
+    - Applications that legitimately post to chat webhooks (Discord, Telegram) for notifications.
+    - Developers testing webhooks from staging servers.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint). Not yet run against live telemetry.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+    - https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/

@@ -1,0 +1,86 @@
+id: 962e9a8f-fdac-5d53-a87c-2a30dd33ac05
+name: HAIDR-TIX - Machine-speed web request bursts with high error rates
+description: |
+  Flags client IPs that request many distinct paths with a high share of client errors in a
+  short window, across IIS, App Service and Application Gateway logs. Agentic offensive
+  frameworks enumerate and retry at machine speed; the burst shape is a more durable signal
+  than any user agent or IP. Tune thresholds per application and allow-list your own scanners.
+severity: Low
+requiredDataConnectors:
+  - connectorId: AzureMonitor(IIS)
+    dataTypes:
+      - W3CIISLog
+  - connectorId: WAF
+    dataTypes:
+      - AGWAccessLogs
+queryFrequency: PT15M
+queryPeriod: PT15M
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Reconnaissance
+relevantTechniques:
+  - T1595.002
+  - T1595.003
+query: |
+  let Bin = 5m;
+  let MinDistinctPaths = 100;
+  let MinClientErrors = 50;
+  let MinErrorRatio = 0.5;
+  let ApprovedScanners = dynamic([]); // IPs of your own authorised scanners / monitors
+  union isfuzzy=true
+      (W3CIISLog
+          | project TimeGenerated, ClientIP = cIP, Path = csUriStem, Status = toint(scStatus),
+              UserAgent = replace_string(csUserAgent, "+", " "), Target = Computer, LogSource = "IIS"),
+      (AppServiceHTTPLogs
+          | project TimeGenerated, ClientIP = CIp, Path = CsUriStem, Status = toint(ScStatus),
+              UserAgent, Target = CsHost, LogSource = "AppService"),
+      (AGWAccessLogs
+          | project TimeGenerated, ClientIP = ClientIp, Path = RequestUri, Status = toint(HttpStatus),
+              UserAgent, Target = Host, LogSource = "ApplicationGateway")
+  | where TimeGenerated > ago(15m)
+  | where isnotempty(ClientIP) and ClientIP !in (ApprovedScanners)
+  | summarize Requests = count(), DistinctPaths = dcount(Path),
+      ClientErrors = countif(Status between (400 .. 499)), ServerErrors = countif(Status >= 500),
+      UserAgents = make_set(UserAgent, 10), Targets = make_set(Target, 10), SamplePaths = make_set(Path, 20)
+      by ClientIP, LogSource, bin(TimeGenerated, Bin)
+  | extend ErrorRatio = round(todouble(ClientErrors) / Requests, 2)
+  | where DistinctPaths >= MinDistinctPaths and ClientErrors >= MinClientErrors and ErrorRatio >= MinErrorRatio
+  | project TimeGenerated, ClientIP, LogSource, Requests, DistinctPaths, ClientErrors, ServerErrors,
+      ErrorRatio, UserAgents, Targets, SamplePaths
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIP
+customDetails:
+  DistinctPaths: DistinctPaths
+  ErrorRatio: ErrorRatio
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0004
+  version: 1.0.0
+  title: HAIDR-TIX - Machine-speed web request bursts with high error rates
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai, pentagi, hexstrike, strix]
+  behavior: Many distinct paths and a high client-error share from one source within five minutes.
+  required_telemetry: [W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs]
+  severity: low
+  confidence: low
+  attack_techniques: [T1595.002, T1595.003]
+  false_positives:
+    - Authorised vulnerability scanners, uptime monitors and search-engine crawlers.
+    - Broken client deployments that request missing assets repeatedly.
+    - NAT gateways and corporate proxies aggregating many users behind one IP.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: >-
+      Statically validated (schema, KQL lint). Not yet run against live telemetry. Thresholds are
+      starting points and need tuning.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

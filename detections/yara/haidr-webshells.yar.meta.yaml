@@ -1,0 +1,70 @@
+# Metadata for haidr-webshells.yar (one entry per rule).
+rules:
+- rule_id: HAIDR-YARA-0001
+  title: HAIDR-TIX web shell - PHP request input to eval/system sinks
+  version: 1.0.0
+  platform: yara
+  format: yara
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  frameworks: &id001
+  - artex
+  - cyberstrikeai
+  required_telemetry: &id002
+  - file content of web roots and upload directories
+  severity: high
+  confidence: medium
+  attack_techniques: &id003
+  - T1505.003
+  validation: &id004
+    method: synthetic
+    notes: Structural validation plus synthetic samples with the built-in subset evaluator. Not compiled with libyara.
+  references: &id005
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  behavior: Small PHP file passing request input to code or command execution.
+  false_positives:
+  - Administration panels and legacy PHP apps that use eval on trusted input.
+  - Security training material and CTF archives stored on the server.
+  selector:
+    name: HAIDR_Webshell_PHP_Request_Eval
+- rule_id: HAIDR-YARA-0002
+  title: HAIDR-TIX web shell - JSP Runtime.exec of request parameter
+  version: 1.0.0
+  platform: yara
+  format: yara
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  frameworks: *id001
+  required_telemetry: *id002
+  severity: high
+  confidence: medium
+  attack_techniques: *id003
+  validation: *id004
+  references: *id005
+  behavior: Small JSP file executing a request parameter.
+  false_positives:
+  - Legacy diagnostics pages; any such page is a vulnerability even if intended.
+  selector:
+    name: HAIDR_Webshell_JSP_Runtime_Exec
+- rule_id: HAIDR-YARA-0003
+  title: HAIDR-TIX web shell - ASPX Process.Start with request input
+  version: 1.0.0
+  platform: yara
+  format: yara
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  frameworks: *id001
+  required_telemetry: *id002
+  severity: high
+  confidence: medium
+  attack_techniques: *id003
+  validation: *id004
+  references: *id005
+  behavior: Small ASP.NET page starting cmd/PowerShell with request-controlled input.
+  false_positives:
+  - Legacy administrative pages hosted in IIS.
+  selector:
+    name: HAIDR_Webshell_ASPX_Process_Start

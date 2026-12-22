@@ -1,0 +1,109 @@
+id: 20cb3bc5-a5aa-5164-92c9-e527188444aa
+name: HAIDR-TIX - Same source hits the WAF and signs in to Entra ID, with web-server shell activity as context
+description: |
+  Correlates three layers within one hour: (1) client IPs that triggered Application Gateway
+  WAF rules or produced machine-speed request bursts, (2) user or service principal sign-ins
+  from the same IP, and (3) as context, shell/download-tool activity spawned by web server
+  processes in the same window. Agentic frameworks move from web exploitation to identity
+  abuse within minutes; the cross-layer view shortens triage.
+severity: High
+requiredDataConnectors:
+  - connectorId: WAF
+    dataTypes:
+      - AGWFirewallLogs
+      - AGWAccessLogs
+  - connectorId: AzureActiveDirectory
+    dataTypes:
+      - SigninLogs
+      - AADServicePrincipalSignInLogs
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+      - DeviceProcessEvents
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - InitialAccess
+  - CredentialAccess
+relevantTechniques:
+  - T1190
+  - T1078
+query: |
+  let Window = 1h;
+  let WafHits = AGWFirewallLogs
+      | where TimeGenerated > ago(Window)
+      | where Action in ("Blocked", "Matched", "Detected")
+      | summarize WafEvents = count(), WafRules = make_set(RuleId, 20), WafUris = make_set(RequestUri, 10)
+          by ClientIp;
+  let BurstIPs = AGWAccessLogs
+      | where TimeGenerated > ago(Window)
+      | summarize Requests = count(), DistinctPaths = dcount(RequestUri),
+          ClientErrors = countif(HttpStatus between (400 .. 499))
+          by ClientIp
+      | where DistinctPaths >= 50 and ClientErrors >= 25;
+  let SuspectIPs = union (WafHits | project ClientIp), (BurstIPs | project ClientIp)
+      | distinct ClientIp;
+  let IdentityHits = union isfuzzy=true
+      (SigninLogs
+          | where TimeGenerated > ago(Window)
+          | project IPAddress, Principal = UserPrincipalName, ResultType, Kind = "user"),
+      (AADServicePrincipalSignInLogs
+          | where TimeGenerated > ago(Window)
+          | project IPAddress, Principal = ServicePrincipalName, ResultType, Kind = "servicePrincipal")
+      | summarize SignIns = count(), Succeeded = countif(ResultType == "0"),
+          Principals = make_set(Principal, 20), Kinds = make_set(Kind)
+          by IPAddress;
+  let WebServerShellEvents = toscalar(DeviceProcessEvents
+      | where TimeGenerated > ago(Window)
+      | where InitiatingProcessFileName in~ ("w3wp.exe", "httpd", "apache2", "nginx", "java", "node")
+          or InitiatingProcessFileName startswith "php"
+      | where FileName in~ ("sh", "bash", "cmd.exe", "powershell.exe", "pwsh", "curl", "wget", "nc", "certutil.exe")
+      | count);
+  SuspectIPs
+  | join kind=inner IdentityHits on $left.ClientIp == $right.IPAddress
+  | join kind=leftouter WafHits on ClientIp
+  | join kind=leftouter BurstIPs on ClientIp
+  | extend WebServerShellEventsInWindow = WebServerShellEvents
+  | extend AccountName = tostring(Principals[0])
+  | project ClientIp, SignIns, Succeeded, Principals, Kinds, WafEvents, WafRules, WafUris, Requests,
+      DistinctPaths, ClientErrors, WebServerShellEventsInWindow, AccountName
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIp
+  - entityType: Account
+    fieldMappings:
+      - identifier: FullName
+        columnName: AccountName
+customDetails:
+  Succeeded: Succeeded
+  WafEvents: WafEvents
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0013
+  version: 1.0.0
+  title: HAIDR-TIX - Same source hits the WAF and signs in to Entra ID, with web-server shell activity as context
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai]
+  behavior: One source spanning web attack traffic and identity sign-ins in the same hour.
+  required_telemetry: [AGWFirewallLogs, AGWAccessLogs, SigninLogs, AADServicePrincipalSignInLogs, DeviceProcessEvents]
+  severity: high
+  confidence: medium
+  attack_techniques: [T1190, T1078]
+  false_positives:
+    - Corporate egress IPs shared by users and by internal scanners that trigger WAF rules.
+    - WAF false positives on legitimate application traffic from users who also sign in.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: >-
+      Statically validated (schema, KQL lint). Not yet run against live telemetry. AGWFirewallLogs Action values differ between WAF
+      engine versions; verify them. The workload signal is time-window context only.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/

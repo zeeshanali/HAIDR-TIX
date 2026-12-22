@@ -1,0 +1,43 @@
+{
+  "format": "haidr-tix/azure-waf-custom-rules/v1",
+  "target": "application_gateway",
+  "description": "HAIDR-TIX Application Gateway WAF v2 custom rules (Log action). Review, trial in Log mode, then decide locally. https://tix.haidr.net",
+  "customRules": [
+    {
+      "name": "HaidrAofUserAgentPrefix",
+      "priority": 40,
+      "ruleType": "MatchRule",
+      "action": "Log",
+      "state": "Enabled",
+      "matchConditions": [
+        {
+          "matchVariables": [{"variableName": "RequestHeaders", "selector": "User-Agent"}],
+          "operator": "BeginsWith",
+          "negationConditon": false,
+          "matchValues": ["artex-enrich/", "norma/"],
+          "transforms": ["Lowercase"]
+        }
+      ]
+    },
+    {
+      "name": "HaidrOobInteractionDomainInRequest",
+      "priority": 41,
+      "ruleType": "MatchRule",
+      "action": "Log",
+      "state": "Enabled",
+      "matchConditions": [
+        {
+          "matchVariables": [
+            {"variableName": "RequestUri"},
+            {"variableName": "RequestHeaders", "selector": "Referer"},
+            {"variableName": "RequestHeaders", "selector": "X-Forwarded-For"}
+          ],
+          "operator": "Contains",
+          "negationConditon": false,
+          "matchValues": [".interact.sh", ".oast.fun", ".oast.pro", ".oast.live", ".oast.site", ".oast.online", ".oast.me"],
+          "transforms": ["UrlDecode", "Lowercase"]
+        }
+      ]
+    }
+  ]
+}

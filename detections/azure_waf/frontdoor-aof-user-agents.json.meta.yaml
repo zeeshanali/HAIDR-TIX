@@ -1,0 +1,59 @@
+# Metadata for frontdoor-aof-user-agents.json.
+rules:
+- rule_id: HAIDR-WAF-AFD-0001
+  version: 1.0.0
+  title: HAIDR-TIX WAF log - agentic framework user-agent prefix
+  platform: azure_waf
+  format: azure_waf_json
+  frameworks:
+  - artex
+  behavior: Logs requests whose User-Agent begins with a published agentic-framework prefix.
+  required_telemetry:
+  - FrontDoorWebApplicationFirewallLog (Front Door WAF diagnostic logs)
+  severity: medium
+  confidence: low
+  attack_techniques:
+  - T1595.002
+  false_positives:
+  - Replayed captures in test environments.
+  - User agents are spoofable; prefer behavioural rules.
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: &id001
+    method: synthetic
+    notes: Schema checks plus synthetic-request evaluation with the built-in evaluator. Not applied to a WAF policy.
+      Action is Log.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  - https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-custom-rules
+  selector:
+    name: HaidrAofUserAgentPrefix
+- rule_id: HAIDR-WAF-AFD-0002
+  version: 1.0.0
+  title: HAIDR-TIX WAF log - out-of-band interaction domain in request
+  platform: azure_waf
+  format: azure_waf_json
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Logs requests embedding out-of-band interaction domains (blind injection / SSRF probing).
+  required_telemetry:
+  - FrontDoorWebApplicationFirewallLog (Front Door WAF diagnostic logs)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  - T1595.002
+  false_positives:
+  - Authorised penetration tests and scanners using public interaction servers.
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  references:
+  - https://learn.microsoft.com/en-us/azure/web-application-firewall/afds/waf-front-door-custom-rules
+  selector:
+    name: HaidrOobInteractionDomainInRequest

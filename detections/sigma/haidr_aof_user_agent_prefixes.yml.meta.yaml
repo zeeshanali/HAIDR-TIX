@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-SIG-0003
+    version: 1.0.0
+    title: "HAIDR-TIX - Agentic offensive framework user-agent prefixes in web server logs"
+    platform: sigma
+    format: sigma
+    frameworks: [artex, cyberstrikeai]
+    behavior: "HTTP User-Agent beginning with a published agentic-framework prefix."
+    required_telemetry: [webserver access logs (cs-user-agent)]
+    severity: medium
+    confidence: low
+    attack_techniques: [T1595.002, T1190]
+    false_positives:
+      - "Replayed captures in test environments."
+      - "User agents are spoofable; absence of a match proves nothing."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: synthetic
+      notes: Structural validation plus synthetic-event evaluation with the built-in Sigma subset evaluator. pySigma conversion not run.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

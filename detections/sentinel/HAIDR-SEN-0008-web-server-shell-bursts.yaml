@@ -1,0 +1,77 @@
+id: cf2912c4-08a7-5ba3-b3f9-c04f4cacfa0d
+name: HAIDR-TIX - Web or application server process running bursts of shells and download tools
+description: |
+  Flags web and application server processes (IIS w3wp, Apache, nginx, PHP-FPM, Java, Node.js)
+  that start many distinct shell or download-tool command lines within ten minutes. Web shells
+  driven by agentic frameworks retry and iterate at machine speed. Requires Microsoft Defender
+  for Endpoint on internet-facing servers (DeviceProcessEvents via the Defender XDR connector).
+severity: High
+requiredDataConnectors:
+  - connectorId: MicrosoftThreatProtection
+    dataTypes:
+      - DeviceProcessEvents
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Execution
+  - Persistence
+relevantTechniques:
+  - T1059
+  - T1505.003
+query: |
+  let MinDistinctCommands = 5;
+  let WebServers = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "lighttpd", "java", "node", "tomcat"]);
+  let ShellsAndTools = dynamic(["sh", "bash", "dash", "zsh", "cmd.exe", "powershell.exe", "pwsh", "pwsh.exe",
+      "curl", "wget", "nc", "ncat", "socat", "certutil.exe", "python", "python3", "perl"]);
+  let ExcludedDevices = dynamic([]); // build or automation hosts that legitimately shell out from Java/Node
+  DeviceProcessEvents
+  | where TimeGenerated > ago(1h)
+  | where InitiatingProcessFileName in~ (WebServers) or InitiatingProcessFileName startswith "php"
+  | where FileName in~ (ShellsAndTools)
+  | where DeviceName !in~ (ExcludedDevices)
+  | summarize DistinctCommands = dcount(ProcessCommandLine), Tools = make_set(FileName, 20),
+      SampleCommands = make_set(ProcessCommandLine, 10), Accounts = make_set(AccountName, 5),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+      by DeviceId, DeviceName, InitiatingProcessFileName, bin(TimeGenerated, 10m)
+  | where DistinctCommands >= MinDistinctCommands
+  | extend SampleCommandLine = tostring(SampleCommands[0])
+entityMappings:
+  - entityType: Host
+    fieldMappings:
+      - identifier: HostName
+        columnName: DeviceName
+  - entityType: Process
+    fieldMappings:
+      - identifier: CommandLine
+        columnName: SampleCommandLine
+customDetails:
+  DistinctCommands: DistinctCommands
+  ParentProcess: InitiatingProcessFileName
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0008
+  version: 1.0.0
+  title: HAIDR-TIX - Web or application server process running bursts of shells and download tools
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai, pentagi, hexstrike]
+  behavior: A web-facing server process spawning many distinct shell / download-tool commands in minutes.
+  required_telemetry: [DeviceProcessEvents]
+  severity: high
+  confidence: medium
+  attack_techniques: [T1059, T1505.003]
+  false_positives:
+    - Application servers that legitimately run scripts (build agents, Jenkins on Java, Node.js tooling).
+    - Content management system updates and plugin installers.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint). Not yet run against live telemetry.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+    - https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/

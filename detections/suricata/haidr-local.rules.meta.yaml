@@ -1,0 +1,224 @@
+# Metadata for haidr-local.rules (one entry per sid).
+rules:
+- rule_id: HAIDR-SUR-0001
+  title: HAIDR-TIX AOF artex-enrich user-agent prefix inbound
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: &id001
+    method: synthetic
+    notes: Structural validation plus synthetic-event simulation with the built-in subset simulator. Not loaded
+      into a Suricata engine.
+  frameworks:
+  - artex
+  behavior: Inbound HTTP with a published agentic-framework user-agent prefix.
+  required_telemetry:
+  - http (Suricata HTTP parser)
+  severity: medium
+  confidence: low
+  attack_techniques:
+  - T1595.002
+  false_positives:
+  - Security teams replaying captured traffic.
+  - User agents are spoofable; absence of a match proves nothing.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100001
+- rule_id: HAIDR-SUR-0002
+  title: HAIDR-TIX AOF norma user-agent prefix inbound
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  behavior: Inbound HTTP with a published agentic-framework user-agent prefix.
+  required_telemetry:
+  - http (Suricata HTTP parser)
+  severity: medium
+  confidence: low
+  attack_techniques:
+  - T1595.002
+  false_positives:
+  - Security teams replaying captured traffic.
+  - User agents are spoofable; absence of a match proves nothing.
+  - norma/ may collide with unrelated software names; review before alerting widely.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100002
+- rule_id: HAIDR-SUR-0003
+  title: HAIDR-TIX server TLS connection to webhook.site
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  behavior: Internal host opening TLS to a public request-capture webhook service.
+  required_telemetry:
+  - tls (SNI)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1567.004
+  - T1102.002
+  false_positives:
+  - Developers testing webhooks from workstations (scope $HOME_NET to servers).
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100003
+- rule_id: HAIDR-SUR-0004
+  title: HAIDR-TIX server HTTP request to webhook.site
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  behavior: Internal host sending cleartext HTTP to a public request-capture webhook service.
+  required_telemetry:
+  - http (Host header)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1567.004
+  - T1102.002
+  false_positives:
+  - Developers testing webhooks from workstations (scope $HOME_NET to servers).
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100004
+- rule_id: HAIDR-SUR-0005
+  title: HAIDR-TIX DNS query for interactsh out-of-band domain
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Internal host resolving an out-of-band interaction domain used to confirm blind exploitation.
+  required_telemetry:
+  - dns (query name)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  - T1071.004
+  false_positives:
+  - Authorised vulnerability scanning that uses public interaction servers.
+  - Security tooling self-tests.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100005
+- rule_id: HAIDR-SUR-0006
+  title: HAIDR-TIX DNS query for oast.fun out-of-band domain
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Internal host resolving an out-of-band interaction domain used to confirm blind exploitation.
+  required_telemetry:
+  - dns (query name)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  - T1071.004
+  false_positives:
+  - Authorised vulnerability scanning that uses public interaction servers.
+  - Security tooling self-tests.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100006
+- rule_id: HAIDR-SUR-0007
+  title: HAIDR-TIX DNS query for oast.pro out-of-band domain
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Internal host resolving an out-of-band interaction domain used to confirm blind exploitation.
+  required_telemetry:
+  - dns (query name)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  - T1071.004
+  false_positives:
+  - Authorised vulnerability scanning that uses public interaction servers.
+  - Security tooling self-tests.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100007
+- rule_id: HAIDR-SUR-0008
+  title: HAIDR-TIX DNS query for oast.live out-of-band domain
+  version: 1.0.0
+  platform: suricata
+  format: suricata
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Internal host resolving an out-of-band interaction domain used to confirm blind exploitation.
+  required_telemetry:
+  - dns (query name)
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  - T1071.004
+  false_positives:
+  - Authorised vulnerability scanning that uses public interaction servers.
+  - Security tooling self-tests.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    sid: 9100008

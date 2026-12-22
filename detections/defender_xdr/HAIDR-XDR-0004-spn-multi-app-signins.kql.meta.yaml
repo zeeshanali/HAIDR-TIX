@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-XDR-0004
+    version: 1.0.0
+    title: "HAIDR-TIX hunting - one source testing secrets across several service principals"
+    platform: defender_xdr
+    format: kql
+    frameworks: [artex]
+    behavior: "Service principal sign-ins from one IP across several applications mixing failures (7000215/7000222) and successes."
+    required_telemetry: [EntraIdSpnSignInEvents]
+    severity: high
+    confidence: medium
+    attack_techniques: [T1078.004, T1110]
+    false_positives:
+      - "Shared CI/CD egress IPs where several pipelines rotate secrets at the same time."
+      - "Expired secrets in automation that retries against several apps."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: static
+      notes: Statically validated (KQL lint, table allow-list). Not yet run against live telemetry. Hunting query.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

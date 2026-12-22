@@ -1,0 +1,81 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0003",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.",
+      "sourceSha256": "0e21318f96f4fded6ae125f2b881e726d4c77dc151484402093f00b549600b41",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/da3f2d6c-3147-580f-9c94-05cc7c545252')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/da3f2d6c-3147-580f-9c94-05cc7c545252')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Web requests with user agents matching HAIDR-TIX indicators",
+        "description": "Matches IIS, App Service and Application Gateway access logs against HAIDR-TIX user-agent\nindicators. Exact indicators use STIX equality patterns; prefix indicators use STIX LIKE\npatterns ending in '%' (e.g. a framework's default user agent family). User agents are easy\nto change, so a miss is not evidence of absence; treat matches as strong leads.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let MinConfidence = 50;\nlet LookbackTI = 14d;\nlet LookbackLogs = 1h;\nlet HaidrIdentity = \"identity--eea46028-4a0c-5662-8b80-68cd56fecc09\";\nlet UaIndicators = ThreatIntelIndicators\n    | where TimeGenerated > ago(LookbackTI)\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and Revoked == false and IsDeleted == false\n    | where isnull(ValidUntil) or ValidUntil > now()\n    | where Confidence >= MinConfidence\n    | where tostring(Data.created_by_ref) == HaidrIdentity\n    | where Pattern has \"request_header.'User-Agent'\"\n    | extend UA_Exact = extract(@\"User-Agent'\\s*=\\s*'([^']*)'\", 1, Pattern),\n        UA_Prefix = extract(@\"User-Agent'\\s+LIKE\\s+'([^'%]*)%'\", 1, Pattern)\n    | where isnotempty(UA_Exact) or strlen(UA_Prefix) >= 4\n    | project IndicatorId = Id, UA_Exact, UA_Prefix, Confidence, IndicatorName = tostring(Data.name),\n        JoinKey = 1;\nlet WebRequests = union isfuzzy=true\n    (W3CIISLog\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, ClientIP = cIP, UserAgent = replace_string(csUserAgent, \"+\", \" \"),\n            Path = csUriStem, Status = tostring(scStatus), Target = Computer, LogSource = \"IIS\"),\n    (AppServiceHTTPLogs\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, ClientIP = CIp, UserAgent, Path = CsUriStem, Status = tostring(ScStatus),\n            Target = CsHost, LogSource = \"AppService\"),\n    (AGWAccessLogs\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, ClientIP = ClientIp, UserAgent, Path = RequestUri,\n            Status = tostring(HttpStatus), Target = Host, LogSource = \"ApplicationGateway\");\nWebRequests\n| where isnotempty(UserAgent)\n| summarize Requests = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),\n    Paths = make_set(Path, 20), Statuses = make_set(Status, 10), Targets = make_set(Target, 10)\n    by ClientIP, UserAgent, LogSource\n| extend JoinKey = 1\n| join kind=inner UaIndicators on JoinKey\n| where UserAgent == UA_Exact or (isnotempty(UA_Prefix) and UserAgent startswith UA_Prefix)\n| project FirstSeen, LastSeen, ClientIP, UserAgent, LogSource, Requests, Paths, Statuses, Targets,\n    IndicatorId, IndicatorName, Confidence",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Reconnaissance",
+          "InitialAccess"
+        ],
+        "techniques": [
+          "T1190",
+          "T1595"
+        ],
+        "subTechniques": [],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "ClientIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "UserAgent": "UserAgent",
+          "IndicatorId": "IndicatorId"
+        }
+      }
+    }
+  ]
+}

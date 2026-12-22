@@ -1,0 +1,24 @@
+rules:
+  - rule_id: HAIDR-ZEEK-0001
+    version: 1.0.0
+    title: HAIDR-TIX AOF user-agent prefix notice
+    platform: zeek
+    format: zeek
+    frameworks: [artex]
+    behavior: HTTP request whose User-Agent begins with a published agentic-framework prefix (raises a Zeek notice).
+    required_telemetry: [zeek http analyzer (http_header event)]
+    severity: medium
+    confidence: low
+    attack_techniques: [T1595.002, T1190]
+    false_positives:
+      - Security teams replaying captured traffic.
+      - User agents are spoofable; absence of a notice proves nothing.
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: static
+      notes: Structural checks only (balanced braces, terminated strings, no command execution). Not run in a Zeek engine.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+      - https://docs.zeek.org/en/master/frameworks/notice.html

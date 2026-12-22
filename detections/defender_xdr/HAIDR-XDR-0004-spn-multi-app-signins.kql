@@ -1,0 +1,20 @@
+// HAIDR-TIX hunting query HAIDR-XDR-0004
+// One source IP testing credentials against several service principals (error codes 7000215 invalid
+// client secret and 7000222 expired client secret) or mixing failures and successes across applications.
+// Status: experimental - statically validated only, not yet run against live telemetry.
+// HAIDR-TIX: https://tix.haidr.net - part of the HAIDR ecosystem: https://haidr.net
+let Lookback = 7d;
+let MinApplications = 3;
+let SecretErrors = dynamic([7000215, 7000222]);
+EntraIdSpnSignInEvents
+| where Timestamp > ago(Lookback)
+| where isnotempty(IPAddress)
+| summarize Applications = dcount(ApplicationId),
+    FailedApplications = dcountif(ApplicationId, ErrorCode != 0),
+    SucceededApplications = dcountif(ApplicationId, ErrorCode == 0),
+    SecretErrors = countif(ErrorCode in (SecretErrors)),
+    AppNames = make_set(ServicePrincipalName, 20), ErrorCodes = make_set(ErrorCode, 10),
+    FirstSeen = min(Timestamp), LastSeen = max(Timestamp)
+    by IPAddress, Window = bin(Timestamp, 1h)
+| where (Applications >= MinApplications and FailedApplications > 0 and SucceededApplications > 0) or SecretErrors >= 5
+| order by Applications desc

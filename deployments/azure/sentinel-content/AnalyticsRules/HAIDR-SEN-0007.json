@@ -1,0 +1,93 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0007",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "28708bb4fc356f117ad4c1e6b70c5379d594ae1e9746ad72401f128f20ca5d4f",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/5aa0d4b9-a267-5c31-aa5f-16797cfaa077')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/5aa0d4b9-a267-5c31-aa5f-16797cfaa077')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - One source signing in as several service principals with failures and successes",
+        "description": "Flags IPs that attempt service principal sign-ins for three or more applications within an\nhour with both failures and successes, or that produce many invalid/expired client secret\nerrors (7000215, 7000222). Leaked application credentials have been tried across many\napplications by agentic tooling; a success after such failures needs immediate review.",
+        "severity": "High",
+        "enabled": false,
+        "query": "let MinServicePrincipals = 3;\nlet MinSecretErrors = 5;\nAADServicePrincipalSignInLogs\n| where TimeGenerated > ago(1h)\n| summarize ServicePrincipals = dcount(ServicePrincipalId),\n    SucceededFor = dcountif(ServicePrincipalId, ResultType == \"0\"),\n    Failures = countif(ResultType != \"0\"),\n    SecretErrors = countif(ResultType in (\"7000215\", \"7000222\")),\n    Applications = make_set(ServicePrincipalName, 20), AppIds = make_set(AppId, 20),\n    Resources = make_set(ResourceDisplayName, 20),\n    FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by IPAddress\n| where (ServicePrincipals >= MinServicePrincipals and SucceededFor >= 1 and Failures >= 1)\n    or SecretErrors >= MinSecretErrors\n| extend FirstAppId = tostring(AppIds[0])",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "InitialAccess",
+          "CredentialAccess"
+        ],
+        "techniques": [
+          "T1078",
+          "T1552"
+        ],
+        "subTechniques": [
+          "T1078.004",
+          "T1552.001"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "IPAddress"
+              }
+            ]
+          },
+          {
+            "entityType": "CloudApplication",
+            "fieldMappings": [
+              {
+                "identifier": "AppId",
+                "columnName": "FirstAppId"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "ServicePrincipals": "ServicePrincipals",
+          "SecretErrors": "SecretErrors"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "format": "haidr-tix/azure-waf-custom-rules/v1",
+  "target": "front_door",
+  "description": "HAIDR-TIX Azure Front Door WAF custom rules (Log action). Review, trial in Log mode, then decide locally. https://tix.haidr.net",
+  "customRules": [
+    {
+      "name": "HaidrAofUserAgentPrefix",
+      "priority": 40,
+      "enabledState": "Enabled",
+      "ruleType": "MatchRule",
+      "action": "Log",
+      "matchConditions": [
+        {
+          "matchVariable": "RequestHeader",
+          "selector": "User-Agent",
+          "operator": "BeginsWith",
+          "negateCondition": false,
+          "matchValue": ["artex-enrich/", "norma/"],
+          "transforms": ["Lowercase"]
+        }
+      ]
+    },
+    {
+      "name": "HaidrOobInteractionDomainInRequest",
+      "priority": 41,
+      "enabledState": "Enabled",
+      "ruleType": "MatchRule",
+      "action": "Log",
+      "matchConditions": [
+        {
+          "matchVariable": "RequestUri",
+          "operator": "Contains",
+          "negateCondition": false,
+          "matchValue": [".interact.sh", ".oast.fun", ".oast.pro", ".oast.live", ".oast.site", ".oast.online", ".oast.me"],
+          "transforms": ["UrlDecode", "Lowercase"]
+        }
+      ]
+    }
+  ]
+}

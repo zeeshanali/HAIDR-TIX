@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-XDR-0001
+    version: 1.0.0
+    title: "HAIDR-TIX hunting - web server shell and tool bursts"
+    platform: defender_xdr
+    format: kql
+    frameworks: [artex, cyberstrikeai, pentagi, hexstrike]
+    behavior: "Web server process spawning many distinct shell or download-tool commands within ten minutes."
+    required_telemetry: [DeviceProcessEvents]
+    severity: high
+    confidence: medium
+    attack_techniques: [T1059, T1505.003]
+    false_positives:
+      - "Build agents and application servers that legitimately run scripts."
+      - "CMS updates and plugin installers."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: static
+      notes: Statically validated (KQL lint, table allow-list). Not yet run against live telemetry. Hunting query.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

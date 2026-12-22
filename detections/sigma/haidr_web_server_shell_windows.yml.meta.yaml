@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-SIG-0002
+    version: 1.0.0
+    title: "HAIDR-TIX - Windows web server spawns shell or download tool"
+    platform: sigma
+    format: sigma
+    frameworks: [artex, cyberstrikeai]
+    behavior: "IIS or other Windows web server process starting cmd, PowerShell or download utilities."
+    required_telemetry: [windows process_creation (Sysmon EventID 1 or Security 4688 with command line)]
+    severity: high
+    confidence: medium
+    attack_techniques: [T1059.001, T1059.003, T1505.003]
+    false_positives:
+      - "Web applications invoking command-line tools by design."
+      - "Administrative tooling hosted in IIS."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: synthetic
+      notes: Structural validation plus synthetic-event evaluation with the built-in Sigma subset evaluator. pySigma conversion not run.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

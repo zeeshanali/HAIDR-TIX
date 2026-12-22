@@ -1,0 +1,44 @@
+<!--
+  HAIDR-TIX behavioural Wazuh rules (alert only, no active response).
+  HAIDR-TIX: https://tix.haidr.net - part of the HAIDR ecosystem: https://haidr.net - Licence: Apache-2.0
+  Status: experimental. Validated structurally and with synthetic log lines only.
+
+  Rule ids 100100-100199 are reserved for these detection-as-code rules. Indicator lookups
+  against HAIDR-TIX CDB lists (etc/lists/haidr-tix-ip, -domain, -hash) are generated
+  separately by the Wazuh platform adapter (rule ids from 100500).
+  Parents: 31100 (web access log) and 31101 (web 4xx) from the Wazuh default ruleset.
+-->
+<group name="haidr_tix,web,accesslog,">
+
+  <rule id="100100" level="8">
+    <if_sid>31100</if_sid>
+    <regex type="pcre2">(?i)"(?:artex-enrich|norma)/[^"]*"</regex>
+    <description>HAIDR-TIX: agentic offensive framework user-agent prefix in web access log from $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>haidr_aof,</group>
+  </rule>
+
+  <rule id="100101" level="10" frequency="50" timeframe="60">
+    <if_matched_sid>31101</if_matched_sid>
+    <same_srcip />
+    <description>HAIDR-TIX: machine-speed burst of web 4xx responses from $(srcip) (50 in 60s)</description>
+    <mitre>
+      <id>T1595.002</id>
+      <id>T1190</id>
+    </mitre>
+    <group>haidr_aof,</group>
+  </rule>
+
+  <rule id="100102" level="9">
+    <if_sid>31100</if_sid>
+    <regex type="pcre2">(?i)(?:\.|%2e)(?:interact(?:\.|%2e)sh|oast(?:\.|%2e)(?:fun|pro|live|site|online|me))\b</regex>
+    <description>HAIDR-TIX: out-of-band interaction domain embedded in a web request from $(srcip)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>haidr_aof,</group>
+  </rule>
+
+</group>

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0012",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "21edee4d186e1f4f92d9024839827d5340bf489b7c6b76d69bcc6e741e287d7d",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/e3bf3010-e50c-56c4-8d08-9f290d2ac82d')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/e3bf3010-e50c-56c4-8d08-9f290d2ac82d')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Unusual volume of blob reads compared with the requester's baseline",
+        "description": "Flags requesters whose successful blob reads and listings in the last hour far exceed their\nown 14-day hourly baseline. Agentic frameworks with stolen credentials have performed mass\nreads from cloud storage. Requires Storage diagnostic logs (StorageBlobLogs).",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let Window = 1h;\nlet Lookback = 14d;\nlet MinReads = 500;\nlet BaselineMultiplier = 10.0;\nlet BlobEvents = StorageBlobLogs\n    | where TimeGenerated > ago(Lookback)\n    | where OperationName in (\"GetBlob\", \"ListBlobs\", \"ListContainers\")\n    | where toint(StatusCode) between (200 .. 299)\n    | extend CallerIP = tostring(split(CallerIpAddress, \":\")[0])\n    | extend Requester = coalesce(RequesterUpn, RequesterObjectId, RequesterAppId, CallerIP);\nlet Baseline = BlobEvents\n    | where TimeGenerated <= ago(Window)\n    | summarize BaselineHourly = count() / (14.0 * 24) by Requester, AccountName;\nBlobEvents\n| where TimeGenerated > ago(Window)\n| summarize Reads = count(), Containers = dcount(tostring(split(ObjectKey, \"/\")[2])),\n    AuthTypes = make_set(AuthenticationType, 5), CallerIPs = make_set(CallerIP, 10),\n    ResourceIds = make_set(_ResourceId, 5)\n    by Requester, AccountName\n| join kind=leftouter Baseline on Requester, AccountName\n| extend BaselineHourly = coalesce(BaselineHourly, 0.0)\n| where Reads >= MinReads and Reads > BaselineMultiplier * BaselineHourly\n| extend CallerIP = tostring(CallerIPs[0]), StorageResourceId = tostring(ResourceIds[0])\n| project Requester, AccountName, Reads, BaselineHourly, Containers, AuthTypes, CallerIP, StorageResourceId",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Collection"
+        ],
+        "techniques": [
+          "T1530"
+        ],
+        "subTechniques": [],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "CallerIP"
+              }
+            ]
+          },
+          {
+            "entityType": "AzureResource",
+            "fieldMappings": [
+              {
+                "identifier": "ResourceId",
+                "columnName": "StorageResourceId"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Requester": "Requester",
+          "Reads": "Reads"
+        }
+      }
+    }
+  ]
+}

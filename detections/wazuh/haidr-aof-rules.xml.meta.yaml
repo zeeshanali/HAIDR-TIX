@@ -1,0 +1,85 @@
+# Metadata for haidr-aof-rules.xml (one entry per rule id).
+rules:
+- rule_id: HAIDR-WAZUH-0001
+  title: HAIDR-TIX Wazuh - agentic framework user-agent prefix
+  version: 1.0.0
+  platform: wazuh
+  format: wazuh_xml
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: &id001
+    method: synthetic
+    notes: XML/structure checks plus synthetic log lines with the built-in regex simulator (frequency rules are
+      not simulated). Not loaded into wazuh-logtest.
+  required_telemetry: &id002
+  - web access logs decoded by Wazuh (rule 31100 / 31101)
+  frameworks:
+  - artex
+  behavior: Web access log line carrying a published agentic-framework user-agent prefix.
+  severity: medium
+  confidence: low
+  attack_techniques:
+  - T1595.002
+  false_positives:
+  - Replayed captures in test environments.
+  - User agents are spoofable.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    id: 100100
+- rule_id: HAIDR-WAZUH-0002
+  title: HAIDR-TIX Wazuh - machine-speed web 4xx burst
+  version: 1.0.0
+  platform: wazuh
+  format: wazuh_xml
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  required_telemetry: *id002
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - pentagi
+  - strix
+  behavior: Fifty or more 4xx responses to one source within sixty seconds.
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1595.002
+  - T1190
+  false_positives:
+  - Authorised scanners and uptime monitors.
+  - Broken clients retrying a missing resource behind NAT.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    id: 100101
+- rule_id: HAIDR-WAZUH-0003
+  title: HAIDR-TIX Wazuh - out-of-band interaction domain in web request
+  version: 1.0.0
+  platform: wazuh
+  format: wazuh_xml
+  license: Apache-2.0
+  last_update: '2026-12-22'
+  status: experimental
+  validation: *id001
+  required_telemetry: *id002
+  frameworks:
+  - artex
+  - cyberstrikeai
+  - hexstrike
+  - strix
+  behavior: Web request embedding an out-of-band interaction domain (blind injection / SSRF probing).
+  severity: medium
+  confidence: medium
+  attack_techniques:
+  - T1190
+  false_positives:
+  - Authorised penetration tests using public interaction servers.
+  references:
+  - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+  selector:
+    id: 100102

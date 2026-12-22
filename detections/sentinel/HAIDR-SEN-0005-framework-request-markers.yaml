@@ -1,0 +1,99 @@
+id: 47a9b175-fe14-5bf9-bf9a-4a0ee8a346ed
+name: HAIDR-TIX - Known agentic offensive framework request markers
+description: |
+  Detects web requests carrying markers associated with specific agentic offensive frameworks:
+  (1) default ARTEX user-agent families reported by Microsoft Threat Intelligence
+  ("artex-enrich/" and "norma/", 2026-11-25), and (2) probe-path markers distributed as
+  HAIDR-TIX URL pattern indicators (LIKE '%marker%'), so new markers arrive through the governed
+  feed instead of rule edits. Operators can change these values; absence is not evidence of
+  absence.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: ThreatIntelligenceTaxii
+    dataTypes:
+      - ThreatIntelIndicators
+  - connectorId: AzureMonitor(IIS)
+    dataTypes:
+      - W3CIISLog
+  - connectorId: WAF
+    dataTypes:
+      - AGWAccessLogs
+queryFrequency: PT1H
+queryPeriod: P14D
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Reconnaissance
+  - InitialAccess
+relevantTechniques:
+  - T1595.002
+  - T1594
+query: |
+  // Static markers: Microsoft Threat Intelligence, ARTEX (published 2026-11-25).
+  let StaticUserAgentPrefix = @"^(artex-enrich|norma)/";
+  let MinConfidence = 50;
+  let MinMarkerLength = 8;
+  let HaidrIdentity = "identity--eea46028-4a0c-5662-8b80-68cd56fecc09";
+  let FeedMarkers = toscalar(ThreatIntelIndicators
+      | where TimeGenerated > ago(14d)
+      | summarize arg_max(TimeGenerated, *) by Id
+      | where IsActive == true and Revoked == false and IsDeleted == false
+      | where isnull(ValidUntil) or ValidUntil > now()
+      | where Confidence >= MinConfidence
+      | where tostring(Data.created_by_ref) == HaidrIdentity
+      | extend Marker = extract(@"url:value\s+LIKE\s+'%([^%']+)%'", 1, Pattern)
+      | where strlen(Marker) >= MinMarkerLength
+      | summarize make_set(Marker, 500));
+  union isfuzzy=true
+      (W3CIISLog
+          | project TimeGenerated, ClientIP = cIP, UserAgent = replace_string(csUserAgent, "+", " "),
+              Path = strcat(csUriStem, "?", csUriQuery), Target = Computer, LogSource = "IIS"),
+      (AppServiceHTTPLogs
+          | project TimeGenerated, ClientIP = CIp, UserAgent, Path = strcat(CsUriStem, "?", CsUriQuery),
+              Target = CsHost, LogSource = "AppService"),
+      (AGWAccessLogs
+          | project TimeGenerated, ClientIP = ClientIp, UserAgent, Path = RequestUri, Target = Host,
+              LogSource = "ApplicationGateway")
+  | where TimeGenerated > ago(1h)
+  | extend UserAgentMarker = UserAgent matches regex StaticUserAgentPrefix
+  | extend Candidates = FeedMarkers
+  | mv-apply Marker = Candidates to typeof(string) on (
+      where Path contains Marker
+      | summarize PathMarkers = make_set(Marker, 10))
+  | where UserAgentMarker or array_length(PathMarkers) > 0
+  | summarize Requests = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),
+      UserAgents = make_set(UserAgent, 10), Markers = make_set(PathMarkers, 20),
+      SamplePaths = make_set(Path, 10), Targets = make_set(Target, 10)
+      by ClientIP, LogSource
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: ClientIP
+customDetails:
+  Requests: Requests
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0005
+  version: 1.0.0
+  title: HAIDR-TIX - Known agentic offensive framework request markers
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai, pentagi, hexstrike, strix, cairn]
+  behavior: Framework-default user agents and probe-path markers in web access logs.
+  required_telemetry: [ThreatIntelIndicators, W3CIISLog, AppServiceHTTPLogs, AGWAccessLogs]
+  severity: medium
+  confidence: medium
+  attack_techniques: [T1595.002, T1594]
+  false_positives:
+    - Authorised testing with ARTEX or other frameworks.
+    - A legitimate product whose user agent happens to start with "norma/" (check the full user agent and the request pattern).
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

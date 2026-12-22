@@ -1,0 +1,25 @@
+version: 1
+upstreams:
+  - name: example-unreviewed
+    repo: example-org/agentic-attack-detections
+    homepage: https://example.org/agentic-attack-detections
+    license: {spdx: MIT, reviewed: false}
+    attribution: Example upstream (synthetic test fixture)
+    sha256sums_asset: SHA256SUMS.txt
+    assets:
+      - {name: agentic-attack-detections.rules, format: suricata}
+      - {name: agentic-attack-detections-sentinel.json, format: sentinel_json}
+      - {name: agentic-attack-detections-yara.zip, format: yara_zip}
+  - name: example-reviewed
+    repo: example-org/agentic-attack-detections
+    homepage: https://example.org/agentic-attack-detections
+    license:
+      spdx: MIT
+      reviewed: true
+      notice: "Copyright (c) Example. Permission is hereby granted (synthetic test notice)."
+    attribution: Example upstream (synthetic test fixture)
+    sha256sums_asset: SHA256SUMS.txt
+    assets:
+      - {name: agentic-attack-detections.rules, format: suricata}
+      - {name: agentic-attack-detections-sentinel.json, format: sentinel_json}
+      - {name: agentic-attack-detections-yara.zip, format: yara_zip}

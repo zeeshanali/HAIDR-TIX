@@ -1,0 +1,99 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0002",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.",
+      "sourceSha256": "51ea43d35c288b3ed9524c6bfacd730b8e8c327cfe4b2f848fab483b09e7deda",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/2e7fb9da-922f-5e7c-bb4b-a7003f8c95b7')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/2e7fb9da-922f-5e7c-bb4b-a7003f8c95b7')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - DNS or web traffic matching HAIDR-TIX domain or URL indicators",
+        "description": "Matches Azure Firewall application and DNS logs, Defender for Endpoint network events and\nCEF proxy logs against the latest version of active, unexpired, unrevoked HAIDR-TIX domain\nand URL indicators. Domain indicators match the exact host; URL indicators match requests\nwhose URL starts with the indicator URL.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let MinConfidence = 80;\nlet LookbackTI = 14d;\nlet LookbackLogs = 1h;\nlet HaidrIdentity = \"identity--eea46028-4a0c-5662-8b80-68cd56fecc09\";\nlet LocalAllowList = dynamic([]); // reviewed local exceptions\nlet HaidrDomainUrlIndicators = ThreatIntelIndicators\n    | where TimeGenerated > ago(LookbackTI)\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and Revoked == false and IsDeleted == false\n    | where isnull(ValidUntil) or ValidUntil > now()\n    | where Confidence >= MinConfidence\n    | where tostring(Data.created_by_ref) == HaidrIdentity\n    | where ObservableKey in (\"domain-name:value\", \"url:value\")\n    | extend TI_Type = iff(ObservableKey == \"url:value\", \"url\", \"domain\"),\n        TI_Value = tolower(ObservableValue)\n    | where TI_Value !in (LocalAllowList)\n    | extend TI_Host = iff(TI_Type == \"url\", tolower(tostring(parse_url(TI_Value).Host)), TI_Value)\n    | project IndicatorId = Id, TI_Type, TI_Value, TI_Host, Confidence, ValidUntil,\n        IndicatorName = tostring(Data.name);\nlet Telemetry = union isfuzzy=true\n    (AZFWApplicationRule\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP = SourceIp, Host = tolower(Fqdn), Url = tolower(TargetUrl),\n            LogSource = \"AzureFirewallApplication\", Action, DeviceName = \"\"),\n    (AZFWDnsQuery\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP = SourceIp, Host = trim_end(@\"\\.\", tolower(QueryName)), Url = \"\",\n            LogSource = \"AzureFirewallDns\", Action = \"\", DeviceName = \"\"),\n    (DeviceNetworkEvents\n        | where TimeGenerated > ago(LookbackLogs) and isnotempty(RemoteUrl)\n        | extend NormalisedUrl = iff(RemoteUrl startswith \"http\", RemoteUrl, strcat(\"http://\", RemoteUrl))\n        | project TimeGenerated, SourceIP = LocalIP, Host = tolower(tostring(parse_url(NormalisedUrl).Host)),\n            Url = tolower(RemoteUrl), LogSource = \"DefenderForEndpoint\", Action = ActionType, DeviceName),\n    (CommonSecurityLog\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP, Host = tolower(DestinationHostName), Url = tolower(RequestURL),\n            LogSource = strcat(DeviceVendor, \" \", DeviceProduct), Action = DeviceAction, DeviceName = \"\");\nTelemetry\n| where isnotempty(Host)\n| join kind=inner HaidrDomainUrlIndicators on $left.Host == $right.TI_Host\n| where TI_Type == \"domain\" or (isnotempty(Url) and Url startswith TI_Value)\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Events = count(),\n    LogSources = make_set(LogSource, 10), Devices = make_set(DeviceName, 10)\n    by SourceIP, Host, TI_Type, TI_Value, IndicatorId, IndicatorName, Confidence, ValidUntil\n| extend DomainName = Host, MatchedUrl = iff(TI_Type == \"url\", TI_Value, \"\")",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "CommandAndControl",
+          "Exfiltration"
+        ],
+        "techniques": [
+          "T1071",
+          "T1567"
+        ],
+        "subTechniques": [],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "SourceIP"
+              }
+            ]
+          },
+          {
+            "entityType": "DNS",
+            "fieldMappings": [
+              {
+                "identifier": "DomainName",
+                "columnName": "DomainName"
+              }
+            ]
+          },
+          {
+            "entityType": "URL",
+            "fieldMappings": [
+              {
+                "identifier": "Url",
+                "columnName": "MatchedUrl"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "IndicatorId": "IndicatorId",
+          "IndicatorType": "TI_Type"
+        }
+      }
+    }
+  ]
+}

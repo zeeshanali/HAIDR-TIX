@@ -1,0 +1,81 @@
+id: e3bf3010-e50c-56c4-8d08-9f290d2ac82d
+name: HAIDR-TIX - Unusual volume of blob reads compared with the requester's baseline
+description: |
+  Flags requesters whose successful blob reads and listings in the last hour far exceed their
+  own 14-day hourly baseline. Agentic frameworks with stolen credentials have performed mass
+  reads from cloud storage. Requires Storage diagnostic logs (StorageBlobLogs).
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureStorageAccount
+    dataTypes:
+      - StorageBlobLogs
+queryFrequency: PT1H
+queryPeriod: P14D
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - Collection
+relevantTechniques:
+  - T1530
+query: |
+  let Window = 1h;
+  let Lookback = 14d;
+  let MinReads = 500;
+  let BaselineMultiplier = 10.0;
+  let BlobEvents = StorageBlobLogs
+      | where TimeGenerated > ago(Lookback)
+      | where OperationName in ("GetBlob", "ListBlobs", "ListContainers")
+      | where toint(StatusCode) between (200 .. 299)
+      | extend CallerIP = tostring(split(CallerIpAddress, ":")[0])
+      | extend Requester = coalesce(RequesterUpn, RequesterObjectId, RequesterAppId, CallerIP);
+  let Baseline = BlobEvents
+      | where TimeGenerated <= ago(Window)
+      | summarize BaselineHourly = count() / (14.0 * 24) by Requester, AccountName;
+  BlobEvents
+  | where TimeGenerated > ago(Window)
+  | summarize Reads = count(), Containers = dcount(tostring(split(ObjectKey, "/")[2])),
+      AuthTypes = make_set(AuthenticationType, 5), CallerIPs = make_set(CallerIP, 10),
+      ResourceIds = make_set(_ResourceId, 5)
+      by Requester, AccountName
+  | join kind=leftouter Baseline on Requester, AccountName
+  | extend BaselineHourly = coalesce(BaselineHourly, 0.0)
+  | where Reads >= MinReads and Reads > BaselineMultiplier * BaselineHourly
+  | extend CallerIP = tostring(CallerIPs[0]), StorageResourceId = tostring(ResourceIds[0])
+  | project Requester, AccountName, Reads, BaselineHourly, Containers, AuthTypes, CallerIP, StorageResourceId
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIP
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: StorageResourceId
+customDetails:
+  Requester: Requester
+  Reads: Reads
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0012
+  version: 1.0.0
+  title: HAIDR-TIX - Unusual volume of blob reads compared with the requester's baseline
+  platform: sentinel
+  format: kql
+  frameworks: [artex]
+  behavior: Mass blob reads or listings far above the requester's baseline.
+  required_telemetry: [StorageBlobLogs]
+  severity: medium
+  confidence: low
+  attack_techniques: [T1530]
+  false_positives:
+    - Backup, replication, analytics and CDN-origin jobs.
+    - New applications without a baseline.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint). Not yet run against live telemetry.
+  references:
+    - https://learn.microsoft.com/en-us/azure/storage/blobs/monitor-blob-storage-reference

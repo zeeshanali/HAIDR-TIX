@@ -1,0 +1,36 @@
+# Approved upstream detection-rule sources for `haidr-tix rules check|update|promote`.
+#
+# Only the release assets listed under `assets` are ever downloaded, and each must match
+# the checksum published in `sha256sums_asset` of the same release.
+#
+# Licence policy (docs/DETECTIONS.md):
+#   - content is copied into detections/upstream/<name>/ ONLY when the licence is permissive
+#     (MIT, Apache-2.0, BSD-2/3-Clause, ISC), `license.reviewed: true`, and the full
+#     licence notice is recorded in `license.notice`;
+#   - otherwise the workflow runs in reference-only mode: it records rule names, keys,
+#     hashes and links, and never copies rule content.
+#
+# Changing this file (adding a source, marking a licence reviewed) requires review.
+version: 1
+upstreams:
+  - name: threatdefence-agentic-attack-detections
+    repo: ThreatDefence/agentic-attack-detections
+    kind: github-release
+    homepage: https://github.com/ThreatDefence/agentic-attack-detections
+    license:
+      spdx: MIT
+      reviewed: false
+      notice: ""
+      notes: >-
+        Repository states MIT. Not yet reviewed by a maintainer: until `reviewed` is true and
+        the full copyright and permission notice is pasted into `notice`, updates are
+        reference-only (no rule content is copied).
+    attribution: ThreatDefence agentic-attack-detections (https://github.com/ThreatDefence/agentic-attack-detections)
+    sha256sums_asset: SHA256SUMS.txt
+    assets:
+      - name: agentic-attack-detections.rules
+        format: suricata
+      - name: agentic-attack-detections-sentinel.json
+        format: sentinel_json
+      - name: agentic-attack-detections-yara.zip
+        format: yara_zip

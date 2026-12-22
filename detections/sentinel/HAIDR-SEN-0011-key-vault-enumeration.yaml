@@ -1,0 +1,91 @@
+id: a547782f-62b9-5b5e-93aa-ed91b08cd7ba
+name: HAIDR-TIX - Unusual Key Vault secret enumeration compared with the caller's baseline
+description: |
+  Flags callers whose Key Vault list/get operations in the last hour far exceed their own
+  14-day hourly baseline, or who touch several vaults at once. Agentic frameworks map the
+  permissions of stolen credentials and harvest secrets quickly. Requires Key Vault diagnostic
+  logs (AuditEvent) in the AzureDiagnostics table.
+severity: Medium
+requiredDataConnectors:
+  - connectorId: AzureKeyVault
+    dataTypes:
+      - AzureDiagnostics
+queryFrequency: PT1H
+queryPeriod: P14D
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - CredentialAccess
+  - Discovery
+relevantTechniques:
+  - T1555.006
+  - T1580
+query: |
+  let Window = 1h;
+  let Lookback = 14d;
+  let MinOperations = 25;
+  let BaselineMultiplier = 10.0;
+  let MinVaults = 3;
+  let KvOperations = dynamic(["SecretList", "SecretGet", "SecretListVersions", "KeyList", "CertificateList",
+      "CertificateGet"]);
+  let KvEvents = AzureDiagnostics
+      | where TimeGenerated > ago(Lookback)
+      | where ResourceProvider == "MICROSOFT.KEYVAULT" and OperationName in (KvOperations)
+      | extend Caller = coalesce(
+          tostring(column_ifexists("identity_claim_http_schemas_xmlsoap_org_ws_2005_05_identity_claims_upn_s", "")),
+          tostring(column_ifexists("identity_claim_appid_g", "")),
+          tostring(column_ifexists("identity_claim_oid_g", "")),
+          CallerIPAddress);
+  let Baseline = KvEvents
+      | where TimeGenerated <= ago(Window)
+      | summarize BaselineHourly = count() / (14.0 * 24) by Caller;
+  KvEvents
+  | where TimeGenerated > ago(Window)
+  | summarize Operations = count(), Vaults = dcount(Resource), VaultNames = make_set(Resource, 20),
+      OperationNames = make_set(OperationName), CallerIPs = make_set(CallerIPAddress, 10),
+      ResourceIds = make_set(ResourceId, 10)
+      by Caller
+  | join kind=leftouter Baseline on Caller
+  | extend BaselineHourly = coalesce(BaselineHourly, 0.0)
+  | where (Operations >= MinOperations and Operations > BaselineMultiplier * BaselineHourly) or Vaults >= MinVaults
+  | extend CallerIP = tostring(CallerIPs[0]), VaultResourceId = tostring(ResourceIds[0])
+  | project Caller, Operations, BaselineHourly, Vaults, VaultNames, OperationNames, CallerIP, VaultResourceId
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: CallerIP
+  - entityType: AzureResource
+    fieldMappings:
+      - identifier: ResourceId
+        columnName: VaultResourceId
+customDetails:
+  Caller: Caller
+  Operations: Operations
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0011
+  version: 1.0.0
+  title: HAIDR-TIX - Unusual Key Vault secret enumeration compared with the caller's baseline
+  platform: sentinel
+  format: kql
+  frameworks: [artex, cyberstrikeai]
+  behavior: Secret/key/certificate enumeration far above the caller's own baseline, or across several vaults.
+  required_telemetry: [AzureDiagnostics]
+  severity: medium
+  confidence: low
+  attack_techniques: [T1555.006, T1580]
+  false_positives:
+    - New deployments or backup tools enumerating secrets for the first time (no baseline).
+    - Secret-scanning or posture-management products.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: >-
+      Statically validated (schema, KQL lint). Not yet run against live telemetry. Claim column
+      names vary by tenant; verify them.
+  references:
+    - https://learn.microsoft.com/en-us/azure/key-vault/general/logging

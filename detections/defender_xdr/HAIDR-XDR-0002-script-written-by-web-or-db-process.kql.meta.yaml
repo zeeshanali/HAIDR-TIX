@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-XDR-0002
+    version: 1.0.0
+    title: "HAIDR-TIX hunting - script files written by web or database processes"
+    platform: defender_xdr
+    format: kql
+    frameworks: [artex, cyberstrikeai]
+    behavior: "Web server or database process creating script or web-executable files (possible web shell)."
+    required_telemetry: [DeviceFileEvents]
+    severity: high
+    confidence: medium
+    attack_techniques: [T1505.003]
+    false_positives:
+      - "Application deployments and CMS plugin or theme installs performed through the web application."
+      - "Database engines writing maintenance scripts."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: static
+      notes: Statically validated (KQL lint, table allow-list). Not yet run against live telemetry. Hunting query.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

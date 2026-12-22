@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0005",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.",
+      "sourceSha256": "7d6d1f4686fc2167467eb3b16c8a387b815d80c23eaa7e428d3c711a614a8681",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/47a9b175-fe14-5bf9-bf9a-4a0ee8a346ed')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/47a9b175-fe14-5bf9-bf9a-4a0ee8a346ed')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Known agentic offensive framework request markers",
+        "description": "Detects web requests carrying markers associated with specific agentic offensive frameworks:\n(1) default ARTEX user-agent families reported by Microsoft Threat Intelligence\n(\"artex-enrich/\" and \"norma/\", 2026-11-25), and (2) probe-path markers distributed as\nHAIDR-TIX URL pattern indicators (LIKE '%marker%'), so new markers arrive through the governed\nfeed instead of rule edits. Operators can change these values; absence is not evidence of\nabsence.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "// Static markers: Microsoft Threat Intelligence, ARTEX (published 2026-11-25).\nlet StaticUserAgentPrefix = @\"^(artex-enrich|norma)/\";\nlet MinConfidence = 50;\nlet MinMarkerLength = 8;\nlet HaidrIdentity = \"identity--eea46028-4a0c-5662-8b80-68cd56fecc09\";\nlet FeedMarkers = toscalar(ThreatIntelIndicators\n    | where TimeGenerated > ago(14d)\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and Revoked == false and IsDeleted == false\n    | where isnull(ValidUntil) or ValidUntil > now()\n    | where Confidence >= MinConfidence\n    | where tostring(Data.created_by_ref) == HaidrIdentity\n    | extend Marker = extract(@\"url:value\\s+LIKE\\s+'%([^%']+)%'\", 1, Pattern)\n    | where strlen(Marker) >= MinMarkerLength\n    | summarize make_set(Marker, 500));\nunion isfuzzy=true\n    (W3CIISLog\n        | project TimeGenerated, ClientIP = cIP, UserAgent = replace_string(csUserAgent, \"+\", \" \"),\n            Path = strcat(csUriStem, \"?\", csUriQuery), Target = Computer, LogSource = \"IIS\"),\n    (AppServiceHTTPLogs\n        | project TimeGenerated, ClientIP = CIp, UserAgent, Path = strcat(CsUriStem, \"?\", CsUriQuery),\n            Target = CsHost, LogSource = \"AppService\"),\n    (AGWAccessLogs\n        | project TimeGenerated, ClientIP = ClientIp, UserAgent, Path = RequestUri, Target = Host,\n            LogSource = \"ApplicationGateway\")\n| where TimeGenerated > ago(1h)\n| extend UserAgentMarker = UserAgent matches regex StaticUserAgentPrefix\n| extend Candidates = FeedMarkers\n| mv-apply Marker = Candidates to typeof(string) on (\n    where Path contains Marker\n    | summarize PathMarkers = make_set(Marker, 10))\n| where UserAgentMarker or array_length(PathMarkers) > 0\n| summarize Requests = count(), FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated),\n    UserAgents = make_set(UserAgent, 10), Markers = make_set(PathMarkers, 20),\n    SamplePaths = make_set(Path, 10), Targets = make_set(Target, 10)\n    by ClientIP, LogSource",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Reconnaissance",
+          "InitialAccess"
+        ],
+        "techniques": [
+          "T1594",
+          "T1595"
+        ],
+        "subTechniques": [
+          "T1595.002"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "ClientIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Requests": "Requests"
+        }
+      }
+    }
+  ]
+}

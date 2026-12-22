@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0001",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint, TI hygiene checks). Not yet run against live telemetry.",
+      "sourceSha256": "314a6ccab7894ec4903cd2711bf97827ced589736e4fc8ab40fc2a371da51018",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/0119e134-0cb3-5378-9739-a985083b7c29')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/0119e134-0cb3-5378-9739-a985083b7c29')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Network traffic matching high-confidence HAIDR-TIX IP indicators",
+        "description": "Matches Azure Firewall, Application Gateway and CEF network telemetry against the latest\nversion of active, unexpired, unrevoked, high-confidence IP indicators published by HAIDR-TIX\nfor agentic offensive frameworks (AOFs). A match means traffic involved infrastructure that\nHAIDR-TIX sources associated with AOF activity; it is not proof of compromise on its own.\nReview the indicator provenance (Data.external_references) before acting.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "// Indicators: latest version, active, unexpired, unrevoked, confident, HAIDR-TIX only.\nlet MinConfidence = 80;\nlet LookbackTI = 14d;\nlet LookbackLogs = 1h;\nlet HaidrIdentity = \"identity--eea46028-4a0c-5662-8b80-68cd56fecc09\";\nlet LocalAllowList = dynamic([]); // reviewed local exceptions (known false positives)\nlet HaidrIpIndicators = ThreatIntelIndicators\n    | where TimeGenerated > ago(LookbackTI)\n    | summarize arg_max(TimeGenerated, *) by Id\n    | where IsActive == true and Revoked == false and IsDeleted == false\n    | where isnull(ValidUntil) or ValidUntil > now()\n    | where Confidence >= MinConfidence\n    | where tostring(Data.created_by_ref) == HaidrIdentity\n    | where tostring(Data.x_haidr_tier) == \"high\"\n    | where ObservableKey in (\"ipv4-addr:value\", \"ipv6-addr:value\")\n    | where ObservableValue !in (LocalAllowList) and ObservableValue !contains \"/\"\n    | project IndicatorId = Id, TI_IP = ObservableValue, Confidence, ValidUntil,\n        IndicatorName = tostring(Data.name), Labels = tostring(Data.labels);\nlet Telemetry = union isfuzzy=true\n    (AZFWNetworkRule\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP = SourceIp, DestinationIP = DestinationIp,\n            LogSource = \"AzureFirewall\", Action),\n    (AZFWApplicationRule\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP = SourceIp, DestinationIP = \"\",\n            LogSource = \"AzureFirewallApplication\", Action),\n    (AGWAccessLogs\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP = ClientIp, DestinationIP = \"\",\n            LogSource = \"ApplicationGateway\", Action = tostring(HttpStatus)),\n    (CommonSecurityLog\n        | where TimeGenerated > ago(LookbackLogs)\n        | project TimeGenerated, SourceIP, DestinationIP,\n            LogSource = strcat(DeviceVendor, \" \", DeviceProduct), Action = DeviceAction);\nlet Inbound = Telemetry\n    | where isnotempty(SourceIP)\n    | join kind=inner HaidrIpIndicators on $left.SourceIP == $right.TI_IP\n    | extend Direction = \"inbound\";\nlet Outbound = Telemetry\n    | where isnotempty(DestinationIP)\n    | join kind=inner HaidrIpIndicators on $left.DestinationIP == $right.TI_IP\n    | extend Direction = \"outbound\";\nunion Inbound, Outbound\n| summarize FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated), Events = count(),\n    LogSources = make_set(LogSource, 10), Actions = make_set(Action, 10)\n    by TI_IP, Direction, IndicatorId, IndicatorName, Confidence, ValidUntil, Labels\n| extend MatchedIP = TI_IP",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "P14D",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "InitialAccess",
+          "CommandAndControl"
+        ],
+        "techniques": [
+          "T1071",
+          "T1190"
+        ],
+        "subTechniques": [],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "MatchedIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "IndicatorId": "IndicatorId",
+          "Direction": "Direction",
+          "Confidence": "Confidence"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0004",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry. Thresholds are starting points and need tuning.",
+      "sourceSha256": "dcc8536b4649a71e6656b256a1060e523356b7bf66515ad85b54ad75b5ff3957",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/962e9a8f-fdac-5d53-a87c-2a30dd33ac05')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/962e9a8f-fdac-5d53-a87c-2a30dd33ac05')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Machine-speed web request bursts with high error rates",
+        "description": "Flags client IPs that request many distinct paths with a high share of client errors in a\nshort window, across IIS, App Service and Application Gateway logs. Agentic offensive\nframeworks enumerate and retry at machine speed; the burst shape is a more durable signal\nthan any user agent or IP. Tune thresholds per application and allow-list your own scanners.",
+        "severity": "Low",
+        "enabled": false,
+        "query": "let Bin = 5m;\nlet MinDistinctPaths = 100;\nlet MinClientErrors = 50;\nlet MinErrorRatio = 0.5;\nlet ApprovedScanners = dynamic([]); // IPs of your own authorised scanners / monitors\nunion isfuzzy=true\n    (W3CIISLog\n        | project TimeGenerated, ClientIP = cIP, Path = csUriStem, Status = toint(scStatus),\n            UserAgent = replace_string(csUserAgent, \"+\", \" \"), Target = Computer, LogSource = \"IIS\"),\n    (AppServiceHTTPLogs\n        | project TimeGenerated, ClientIP = CIp, Path = CsUriStem, Status = toint(ScStatus),\n            UserAgent, Target = CsHost, LogSource = \"AppService\"),\n    (AGWAccessLogs\n        | project TimeGenerated, ClientIP = ClientIp, Path = RequestUri, Status = toint(HttpStatus),\n            UserAgent, Target = Host, LogSource = \"ApplicationGateway\")\n| where TimeGenerated > ago(15m)\n| where isnotempty(ClientIP) and ClientIP !in (ApprovedScanners)\n| summarize Requests = count(), DistinctPaths = dcount(Path),\n    ClientErrors = countif(Status between (400 .. 499)), ServerErrors = countif(Status >= 500),\n    UserAgents = make_set(UserAgent, 10), Targets = make_set(Target, 10), SamplePaths = make_set(Path, 20)\n    by ClientIP, LogSource, bin(TimeGenerated, Bin)\n| extend ErrorRatio = round(todouble(ClientErrors) / Requests, 2)\n| where DistinctPaths >= MinDistinctPaths and ClientErrors >= MinClientErrors and ErrorRatio >= MinErrorRatio\n| project TimeGenerated, ClientIP, LogSource, Requests, DistinctPaths, ClientErrors, ServerErrors,\n    ErrorRatio, UserAgents, Targets, SamplePaths",
+        "queryFrequency": "PT15M",
+        "queryPeriod": "PT15M",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Reconnaissance"
+        ],
+        "techniques": [
+          "T1595"
+        ],
+        "subTechniques": [
+          "T1595.002",
+          "T1595.003"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "ClientIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "DistinctPaths": "DistinctPaths",
+          "ErrorRatio": "ErrorRatio"
+        }
+      }
+    }
+  ]
+}

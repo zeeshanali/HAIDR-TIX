@@ -1,0 +1,29 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {"workspace": {"type": "String"}},
+  "resources": [
+    {
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/0f1e2d3c-4b5a-4968-8776-655443322110')]",
+      "kind": "Scheduled",
+      "properties": {
+        "displayName": "UPSTREAM test failed sign-ins",
+        "description": "Synthetic upstream rule for tests.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "SigninLogs\n| where ResultType == \"50126\"\n| summarize Failures = count() by UserPrincipalName\n| where Failures > 20",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "tactics": ["CredentialAccess"],
+        "techniques": ["T1110"],
+        "entityMappings": [
+          {"entityType": "Account", "fieldMappings": [{"identifier": "FullName", "columnName": "UserPrincipalName"}]}
+        ],
+        "templateVersion": "1.0.0"
+      }
+    }
+  ]
+}

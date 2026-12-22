@@ -1,0 +1,19 @@
+// HAIDR-TIX hunting query HAIDR-XDR-0002
+// Script or web-executable files created by web server or database processes (possible web shell drop).
+// Status: experimental - statically validated only, not yet run against live telemetry.
+// HAIDR-TIX: https://tix.haidr.net - part of the HAIDR ecosystem: https://haidr.net
+let Lookback = 7d;
+let WriterProcesses = dynamic(["w3wp.exe", "httpd", "apache2", "nginx", "java", "node", "tomcat",
+    "sqlservr.exe", "mysqld", "mysqld.exe", "postgres", "postgres.exe", "mongod", "mongod.exe"]);
+let ScriptExtensions = dynamic(["php", "phtml", "jsp", "jspx", "asp", "aspx", "ashx", "asmx", "cshtml",
+    "py", "pl", "sh", "ps1", "bat", "cmd", "vbs", "js"]);
+DeviceFileEvents
+| where Timestamp > ago(Lookback)
+| where ActionType in ("FileCreated", "FileModified", "FileRenamed")
+| where InitiatingProcessFileName in~ (WriterProcesses) or InitiatingProcessFileName startswith "php"
+| extend Extension = tolower(tostring(split(FileName, ".")[-1]))
+| where Extension in (ScriptExtensions)
+| where not(FolderPath has_any ("\\Temp\\", "/tmp/", "\\Temporary ASP.NET Files\\", "/cache/"))
+| project Timestamp, DeviceId, DeviceName, ActionType, FolderPath, FileName, SHA256,
+    InitiatingProcessFileName, InitiatingProcessCommandLine, InitiatingProcessAccountName
+| order by Timestamp desc

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0013",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry. AGWFirewallLogs Action values differ between WAF engine versions; verify them. The workload signal is time-window context only.",
+      "sourceSha256": "e1bef4513c65221b917c4e1a3755eebd65e9de2129c332f8f1c32e24c1fd1cc4",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/20cb3bc5-a5aa-5164-92c9-e527188444aa')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/20cb3bc5-a5aa-5164-92c9-e527188444aa')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Same source hits the WAF and signs in to Entra ID, with web-server shell activity as context",
+        "description": "Correlates three layers within one hour: (1) client IPs that triggered Application Gateway\nWAF rules or produced machine-speed request bursts, (2) user or service principal sign-ins\nfrom the same IP, and (3) as context, shell/download-tool activity spawned by web server\nprocesses in the same window. Agentic frameworks move from web exploitation to identity\nabuse within minutes; the cross-layer view shortens triage.",
+        "severity": "High",
+        "enabled": false,
+        "query": "let Window = 1h;\nlet WafHits = AGWFirewallLogs\n    | where TimeGenerated > ago(Window)\n    | where Action in (\"Blocked\", \"Matched\", \"Detected\")\n    | summarize WafEvents = count(), WafRules = make_set(RuleId, 20), WafUris = make_set(RequestUri, 10)\n        by ClientIp;\nlet BurstIPs = AGWAccessLogs\n    | where TimeGenerated > ago(Window)\n    | summarize Requests = count(), DistinctPaths = dcount(RequestUri),\n        ClientErrors = countif(HttpStatus between (400 .. 499))\n        by ClientIp\n    | where DistinctPaths >= 50 and ClientErrors >= 25;\nlet SuspectIPs = union (WafHits | project ClientIp), (BurstIPs | project ClientIp)\n    | distinct ClientIp;\nlet IdentityHits = union isfuzzy=true\n    (SigninLogs\n        | where TimeGenerated > ago(Window)\n        | project IPAddress, Principal = UserPrincipalName, ResultType, Kind = \"user\"),\n    (AADServicePrincipalSignInLogs\n        | where TimeGenerated > ago(Window)\n        | project IPAddress, Principal = ServicePrincipalName, ResultType, Kind = \"servicePrincipal\")\n    | summarize SignIns = count(), Succeeded = countif(ResultType == \"0\"),\n        Principals = make_set(Principal, 20), Kinds = make_set(Kind)\n        by IPAddress;\nlet WebServerShellEvents = toscalar(DeviceProcessEvents\n    | where TimeGenerated > ago(Window)\n    | where InitiatingProcessFileName in~ (\"w3wp.exe\", \"httpd\", \"apache2\", \"nginx\", \"java\", \"node\")\n        or InitiatingProcessFileName startswith \"php\"\n    | where FileName in~ (\"sh\", \"bash\", \"cmd.exe\", \"powershell.exe\", \"pwsh\", \"curl\", \"wget\", \"nc\", \"certutil.exe\")\n    | count);\nSuspectIPs\n| join kind=inner IdentityHits on $left.ClientIp == $right.IPAddress\n| join kind=leftouter WafHits on ClientIp\n| join kind=leftouter BurstIPs on ClientIp\n| extend WebServerShellEventsInWindow = WebServerShellEvents\n| extend AccountName = tostring(Principals[0])\n| project ClientIp, SignIns, Succeeded, Principals, Kinds, WafEvents, WafRules, WafUris, Requests,\n    DistinctPaths, ClientErrors, WebServerShellEventsInWindow, AccountName",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "InitialAccess",
+          "CredentialAccess"
+        ],
+        "techniques": [
+          "T1078",
+          "T1190"
+        ],
+        "subTechniques": [],
+        "entityMappings": [
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "ClientIp"
+              }
+            ]
+          },
+          {
+            "entityType": "Account",
+            "fieldMappings": [
+              {
+                "identifier": "FullName",
+                "columnName": "AccountName"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Succeeded": "Succeeded",
+          "WafEvents": "WafEvents"
+        }
+      }
+    }
+  ]
+}

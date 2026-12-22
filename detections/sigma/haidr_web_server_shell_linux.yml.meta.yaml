@@ -1,0 +1,23 @@
+rules:
+  - rule_id: HAIDR-SIG-0001
+    version: 1.0.0
+    title: "HAIDR-TIX - Linux web server spawns shell or download tool"
+    platform: sigma
+    format: sigma
+    frameworks: [artex, cyberstrikeai]
+    behavior: "Linux web or application server process starting shells, interpreters or download tools."
+    required_telemetry: [linux process_creation (auditd, Sysmon for Linux or EDR)]
+    severity: high
+    confidence: medium
+    attack_techniques: [T1059.004, T1505.003]
+    false_positives:
+      - "CGI applications and build servers on Java or Node.js."
+      - "Plugin installers run through a web interface."
+    license: Apache-2.0
+    last_update: 2026-12-22
+    status: experimental
+    validation:
+      method: synthetic
+      notes: Structural validation plus synthetic-event evaluation with the built-in Sigma subset evaluator. pySigma conversion not run.
+    references:
+      - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

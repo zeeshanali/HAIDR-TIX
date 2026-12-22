@@ -1,0 +1,92 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0008",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "576eccd07c6aa3fb53dc5d137fb9da3652acf5980280549a08b3afeec7e1096b",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/cf2912c4-08a7-5ba3-b3f9-c04f4cacfa0d')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/cf2912c4-08a7-5ba3-b3f9-c04f4cacfa0d')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Web or application server process running bursts of shells and download tools",
+        "description": "Flags web and application server processes (IIS w3wp, Apache, nginx, PHP-FPM, Java, Node.js)\nthat start many distinct shell or download-tool command lines within ten minutes. Web shells\ndriven by agentic frameworks retry and iterate at machine speed. Requires Microsoft Defender\nfor Endpoint on internet-facing servers (DeviceProcessEvents via the Defender XDR connector).",
+        "severity": "High",
+        "enabled": false,
+        "query": "let MinDistinctCommands = 5;\nlet WebServers = dynamic([\"w3wp.exe\", \"httpd\", \"apache2\", \"nginx\", \"lighttpd\", \"java\", \"node\", \"tomcat\"]);\nlet ShellsAndTools = dynamic([\"sh\", \"bash\", \"dash\", \"zsh\", \"cmd.exe\", \"powershell.exe\", \"pwsh\", \"pwsh.exe\",\n    \"curl\", \"wget\", \"nc\", \"ncat\", \"socat\", \"certutil.exe\", \"python\", \"python3\", \"perl\"]);\nlet ExcludedDevices = dynamic([]); // build or automation hosts that legitimately shell out from Java/Node\nDeviceProcessEvents\n| where TimeGenerated > ago(1h)\n| where InitiatingProcessFileName in~ (WebServers) or InitiatingProcessFileName startswith \"php\"\n| where FileName in~ (ShellsAndTools)\n| where DeviceName !in~ (ExcludedDevices)\n| summarize DistinctCommands = dcount(ProcessCommandLine), Tools = make_set(FileName, 20),\n    SampleCommands = make_set(ProcessCommandLine, 10), Accounts = make_set(AccountName, 5),\n    FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by DeviceId, DeviceName, InitiatingProcessFileName, bin(TimeGenerated, 10m)\n| where DistinctCommands >= MinDistinctCommands\n| extend SampleCommandLine = tostring(SampleCommands[0])",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "Execution",
+          "Persistence"
+        ],
+        "techniques": [
+          "T1059",
+          "T1505"
+        ],
+        "subTechniques": [
+          "T1505.003"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "Process",
+            "fieldMappings": [
+              {
+                "identifier": "CommandLine",
+                "columnName": "SampleCommandLine"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "DistinctCommands": "DistinctCommands",
+          "ParentProcess": "InitiatingProcessFileName"
+        }
+      }
+    }
+  ]
+}

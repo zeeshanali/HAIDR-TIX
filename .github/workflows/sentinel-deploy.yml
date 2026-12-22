@@ -1,0 +1,110 @@
+# Manual, approval-gated deployment of HAIDR-TIX Microsoft Sentinel analytics rules.
+#
+# - Runs only when started by hand (workflow_dispatch); never on push or schedule.
+# - Not wired to any tenant: create the GitHub environment(s) below, add required
+#   reviewers, and set the secrets AZURE_CLIENT_ID, AZURE_TENANT_ID and
+#   AZURE_SUBSCRIPTION_ID (identifiers for an Entra app with a federated credential
+#   for this repository; no client secret is stored).
+# - Default mode is what-if (dry run). Deployed rules are created DISABLED
+#   (enabled: false in every template); enable them in Sentinel after tuning.
+# - Deploy to a staging workspace first. See docs/integrations/SENTINEL.md.
+# Third-party actions are pinned to full commit SHAs (version noted in the comment).
+name: sentinel-deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment holding the Azure identifiers (configure required reviewers)
+        type: choice
+        options: [sentinel-staging, sentinel-production]
+        default: sentinel-staging
+      resource_group:
+        description: Resource group of the Log Analytics workspace
+        type: string
+        required: true
+      workspace_name:
+        description: Log Analytics workspace name (Sentinel enabled)
+        type: string
+        required: true
+      mode:
+        description: what-if (dry run) or deploy
+        type: choice
+        options: [what-if, deploy]
+        default: what-if
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sentinel-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: validate rules and generated templates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e .
+      - name: validate detection rules
+        run: haidr-tix detections validate
+      - name: generated ARM templates are up to date
+        run: haidr-tix detections build --platform sentinel --out deployments/azure/sentinel-content --check
+
+  deploy:
+    name: ${{ inputs.mode }} to ${{ inputs.environment }}
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      RESOURCE_GROUP: ${{ inputs.resource_group }}
+      WORKSPACE_NAME: ${{ inputs.workspace_name }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: check inputs and environment configuration
+        run: |
+          set -euo pipefail
+          for v in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
+            if [ -z "${!v}" ]; then echo "::error::secret $v is not set in this environment"; exit 1; fi
+          done
+          [[ "$RESOURCE_GROUP" =~ ^[-A-Za-z0-9._()]{1,90}$ ]] || { echo "::error::invalid resource group"; exit 1; }
+          [[ "$WORKSPACE_NAME" =~ ^[A-Za-z0-9][A-Za-z0-9-]{2,61}[A-Za-z0-9]$ ]] || { echo "::error::invalid workspace"; exit 1; }
+      - name: Azure login (OpenID Connect, no stored secret)
+        run: |
+          set -euo pipefail
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" | jq -r .value)
+          echo "::add-mask::$token"
+          az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+      - name: ${{ inputs.mode }} analytics rules (created disabled)
+        run: |
+          set -euo pipefail
+          for template in deployments/azure/sentinel-content/AnalyticsRules/*.json; do
+            name="haidr-tix-$(basename "$template" .json | tr -c 'A-Za-z0-9-\n' '-')"
+            echo "::group::$MODE $template"
+            if [ "$MODE" = "deploy" ]; then
+              az deployment group create --resource-group "$RESOURCE_GROUP" --name "$name" \
+                --template-file "$template" --parameters workspace="$WORKSPACE_NAME" --output none
+            else
+              az deployment group what-if --resource-group "$RESOURCE_GROUP" --name "$name" \
+                --template-file "$template" --parameters workspace="$WORKSPACE_NAME"
+            fi
+            echo "::endgroup::"
+          done
+      - name: logout
+        if: always()
+        run: az logout || true

@@ -1,0 +1,74 @@
+id: 5aa0d4b9-a267-5c31-aa5f-16797cfaa077
+name: HAIDR-TIX - One source signing in as several service principals with failures and successes
+description: |
+  Flags IPs that attempt service principal sign-ins for three or more applications within an
+  hour with both failures and successes, or that produce many invalid/expired client secret
+  errors (7000215, 7000222). Leaked application credentials have been tried across many
+  applications by agentic tooling; a success after such failures needs immediate review.
+severity: High
+requiredDataConnectors:
+  - connectorId: AzureActiveDirectory
+    dataTypes:
+      - AADServicePrincipalSignInLogs
+queryFrequency: PT1H
+queryPeriod: PT1H
+triggerOperator: gt
+triggerThreshold: 0
+tactics:
+  - InitialAccess
+  - CredentialAccess
+relevantTechniques:
+  - T1078.004
+  - T1552.001
+query: |
+  let MinServicePrincipals = 3;
+  let MinSecretErrors = 5;
+  AADServicePrincipalSignInLogs
+  | where TimeGenerated > ago(1h)
+  | summarize ServicePrincipals = dcount(ServicePrincipalId),
+      SucceededFor = dcountif(ServicePrincipalId, ResultType == "0"),
+      Failures = countif(ResultType != "0"),
+      SecretErrors = countif(ResultType in ("7000215", "7000222")),
+      Applications = make_set(ServicePrincipalName, 20), AppIds = make_set(AppId, 20),
+      Resources = make_set(ResourceDisplayName, 20),
+      FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)
+      by IPAddress
+  | where (ServicePrincipals >= MinServicePrincipals and SucceededFor >= 1 and Failures >= 1)
+      or SecretErrors >= MinSecretErrors
+  | extend FirstAppId = tostring(AppIds[0])
+entityMappings:
+  - entityType: IP
+    fieldMappings:
+      - identifier: Address
+        columnName: IPAddress
+  - entityType: CloudApplication
+    fieldMappings:
+      - identifier: AppId
+        columnName: FirstAppId
+customDetails:
+  ServicePrincipals: ServicePrincipals
+  SecretErrors: SecretErrors
+version: 1.0.0
+kind: Scheduled
+haidr:
+  rule_id: HAIDR-SEN-0007
+  version: 1.0.0
+  title: HAIDR-TIX - One source signing in as several service principals with failures and successes
+  platform: sentinel
+  format: kql
+  frameworks: [artex]
+  behavior: Credential testing across multiple service principals from one IP.
+  required_telemetry: [AADServicePrincipalSignInLogs]
+  severity: high
+  confidence: medium
+  attack_techniques: [T1078.004, T1552.001]
+  false_positives:
+    - CI/CD runners or integration hubs that authenticate as several applications from one egress IP after a secret rotation.
+  license: Apache-2.0
+  last_update: 2026-12-22
+  status: experimental
+  validation:
+    method: static
+    notes: Statically validated (schema, KQL lint). Not yet run against live telemetry.
+  references:
+    - https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/

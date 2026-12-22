@@ -1,0 +1,102 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "haidrTix": {
+      "ruleId": "HAIDR-SEN-0009",
+      "version": "1.0.0",
+      "status": "experimental",
+      "validation": "Statically validated (schema, KQL lint). Not yet run against live telemetry.",
+      "sourceSha256": "163a459ce89c13fd15127d24c45be5ddeabd002b7c32c9f477b5e095a4659b3e",
+      "generatedBy": "haidr-tix detections build"
+    }
+  },
+  "parameters": {
+    "workspace": {
+      "type": "String"
+    }
+  },
+  "resources": [
+    {
+      "id": "[concat(resourceId('Microsoft.OperationalInsights/workspaces/providers', parameters('workspace'), 'Microsoft.SecurityInsights'),'/alertRules/3867f466-3313-5b45-ad48-f9afc142430a')]",
+      "name": "[concat(parameters('workspace'),'/Microsoft.SecurityInsights/3867f466-3313-5b45-ad48-f9afc142430a')]",
+      "type": "Microsoft.OperationalInsights/workspaces/providers/alertRules",
+      "kind": "Scheduled",
+      "apiVersion": "2025-09-01",
+      "properties": {
+        "displayName": "HAIDR-TIX - Web server reaching webhook, tunnel or file-sharing services",
+        "description": "Flags outbound connections from web/application server processes, or from shells and download\ntools they started, to public webhook, request-capture, tunnelling and file-sharing services.\nAgentic frameworks have used rotating webhook URLs to deliver scripts and return command\noutput, and public webhook services for exfiltration. Servers rarely need these services.",
+        "severity": "Medium",
+        "enabled": false,
+        "query": "let WebServers = dynamic([\"w3wp.exe\", \"httpd\", \"apache2\", \"nginx\", \"lighttpd\", \"java\", \"node\", \"tomcat\"]);\nlet Tools = dynamic([\"sh\", \"bash\", \"cmd.exe\", \"powershell.exe\", \"pwsh\", \"curl\", \"wget\", \"certutil.exe\",\n    \"python\", \"python3\", \"perl\", \"nc\", \"ncat\"]);\nlet SuspiciousServices = dynamic([\"webhook.site\", \"pipedream.net\", \"requestbin.net\", \"interact.sh\",\n    \"oast.fun\", \"oast.pro\", \"oast.live\", \"burpcollaborator.net\", \"ngrok.io\", \"ngrok-free.app\",\n    \"trycloudflare.com\", \"transfer.sh\", \"file.io\", \"pastebin.com\", \"paste.ee\", \"api.telegram.org\",\n    \"discord.com\"]);\nDeviceNetworkEvents\n| where TimeGenerated > ago(1h)\n| where isnotempty(RemoteUrl)\n| where InitiatingProcessFileName in~ (WebServers) or InitiatingProcessFileName startswith \"php\"\n    or (InitiatingProcessFileName in~ (Tools)\n        and (InitiatingProcessParentFileName in~ (WebServers) or InitiatingProcessParentFileName startswith \"php\"))\n| where RemoteUrl has_any (SuspiciousServices)\n| summarize Connections = count(), RemoteUrls = make_set(RemoteUrl, 20), RemoteIPs = make_set(RemoteIP, 20),\n    Processes = make_set(InitiatingProcessFileName, 10),\n    CommandLines = make_set(InitiatingProcessCommandLine, 10),\n    FirstSeen = min(TimeGenerated), LastSeen = max(TimeGenerated)\n    by DeviceId, DeviceName\n| extend RemoteUrl = tostring(RemoteUrls[0]), RemoteIP = tostring(RemoteIPs[0])",
+        "queryFrequency": "PT1H",
+        "queryPeriod": "PT1H",
+        "triggerOperator": "GreaterThan",
+        "triggerThreshold": 0,
+        "suppressionDuration": "PT5H",
+        "suppressionEnabled": false,
+        "tactics": [
+          "CommandAndControl",
+          "Exfiltration"
+        ],
+        "techniques": [
+          "T1102",
+          "T1105",
+          "T1567"
+        ],
+        "subTechniques": [
+          "T1102.002",
+          "T1567.004"
+        ],
+        "entityMappings": [
+          {
+            "entityType": "Host",
+            "fieldMappings": [
+              {
+                "identifier": "HostName",
+                "columnName": "DeviceName"
+              }
+            ]
+          },
+          {
+            "entityType": "URL",
+            "fieldMappings": [
+              {
+                "identifier": "Url",
+                "columnName": "RemoteUrl"
+              }
+            ]
+          },
+          {
+            "entityType": "IP",
+            "fieldMappings": [
+              {
+                "identifier": "Address",
+                "columnName": "RemoteIP"
+              }
+            ]
+          }
+        ],
+        "incidentConfiguration": {
+          "createIncident": true,
+          "groupingConfiguration": {
+            "enabled": true,
+            "reopenClosedIncident": false,
+            "lookbackDuration": "PT5H",
+            "matchingMethod": "AllEntities",
+            "groupByEntities": [],
+            "groupByAlertDetails": [],
+            "groupByCustomDetails": []
+          }
+        },
+        "eventGroupingSettings": {
+          "aggregationKind": "SingleAlert"
+        },
+        "templateVersion": "1.0.0",
+        "customDetails": {
+          "Connections": "Connections"
+        }
+      }
+    }
+  ]
+}
