@@ -62,8 +62,27 @@ class RedactingTextFormatter(logging.Formatter):
         return redact(super().format(record))
 
 
+class _CurrentStderrHandler(logging.StreamHandler):
+    """Write to whatever ``sys.stderr`` is at emit time.
+
+    Binding the stream once breaks when stderr is swapped and closed afterwards (CLI
+    runners, embedding applications), and logging then fails on a closed file.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(sys.stderr)
+
+    @property
+    def stream(self) -> Any:
+        return sys.stderr
+
+    @stream.setter
+    def stream(self, _value: Any) -> None:
+        pass
+
+
 def configure_logging(level: str = "INFO", json_output: bool = True) -> None:
-    handler = logging.StreamHandler(sys.stderr)
+    handler = _CurrentStderrHandler()
     handler.setFormatter(
         JsonFormatter()
         if json_output
