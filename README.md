@@ -13,8 +13,10 @@ validates and governs it, and distributes it three separate ways:
 3. **Reviewable platform packages** for Azure Firewall, Azure WAF, Google Cloud Armor,
    AWS WAF, Wazuh, Splunk, Elastic, MISP, OpenCTI, Suricata and others.
 
-It is part of the HAIDR (Harnessing AI for Defense & Red Teaming) project, and can be
-used as a Python library or deployed on its own. It is cloud-independent.
+HAIDR-TIX is part of the wider **HAIDR (Harnessing AI for Defense & Red Teaming)
+ecosystem**: <https://haidr.net>. It is released as an independent open-source component
+for the security community: you can use it as a Python library or deploy it on its own,
+on any cloud or on-premises.
 
 This is a defensive product: it performs no scanning, exploitation or automatic
 blocking. Presence of a framework is not treated as proof of malicious activity.
