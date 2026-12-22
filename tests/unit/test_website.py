@@ -115,8 +115,12 @@ def test_internal_links_resolve(page: Path) -> None:
 
 def test_security_headers() -> None:
     headers = (PUBLIC / "_headers").read_text()
-    for h in ("Content-Security-Policy: default-src 'none'", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff",
-              "Strict-Transport-Security"):
+    for h in (
+        "Content-Security-Policy: default-src 'none'",
+        "X-Frame-Options: DENY",
+        "X-Content-Type-Options: nosniff",
+        "Strict-Transport-Security",
+    ):
         assert h in headers
 
 

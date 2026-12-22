@@ -93,6 +93,8 @@ branch = true
 line-length = 110
 target-version = "py312"
 src = ["src", "tests"]
+# Code samples in Markdown are hand-aligned for reading; do not reformat them.
+extend-exclude = ["*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "C4", "SIM", "RUF"]
@@ -101,6 +103,7 @@ ignore = ["S101", "S311", "RUF012", "B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "B"]
 "src/haidr_tix/__init__.py" = ["F401"]
+"website/build.py" = ["E501"]  # HTML templates
 
 [tool.mypy]
 python_version = "3.12"

@@ -173,9 +173,9 @@ def _check_ip(obs: Observable, policy: ValidationPolicy, res: ValidationResult) 
         or not addr.is_global
     ):
         res.flags.append("non_routable")
-    if any(net.overlaps(p) for p in policy._protected_nets if p.version == net.version):  # type: ignore[arg-type]
+    if any(net.overlaps(p) for p in policy._protected_nets if p.version == net.version):
         res.flags.append("protected")
-    if any(net.overlaps(s) for s in policy._shared_nets if s.version == net.version):  # type: ignore[arg-type]
+    if any(net.overlaps(s) for s in policy._shared_nets if s.version == net.version):
         res.flags.append("shared_infrastructure")
 
 

@@ -89,7 +89,9 @@ def nav_html(current: str, mobile: bool = False) -> str:
 
 def layout(meta: dict[str, str], body: str, css_href: str) -> str:
     title = meta["title"]
-    full_title = "HAIDR-TIX — HAIDR Threat Intelligence Exchange" if meta["path"] == "/" else f"{title} — HAIDR-TIX"
+    full_title = (
+        "HAIDR-TIX — HAIDR Threat Intelligence Exchange" if meta["path"] == "/" else f"{title} — HAIDR-TIX"
+    )
     desc = meta["description"]
     url = SITE + meta["path"]
     e = html.escape
@@ -148,11 +150,16 @@ def build() -> dict[Path, bytes]:
     urls: list[str] = []
     for page in sorted((SRC / "pages").glob("*.html")):
         meta, body = parse_page(page)
-        out_path = OUT / "404.html" if meta["path"] == "/404" else OUT / meta["path"].strip("/") / "index.html"
+        out_path = (
+            OUT / "404.html" if meta["path"] == "/404" else OUT / meta["path"].strip("/") / "index.html"
+        )
         files[out_path] = layout(meta, body, css_href).encode()
         if meta["path"] != "/404":
             urls.append(meta["path"])
-    sitemap = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    sitemap = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
     for u in sorted(urls):
         sitemap.append(f"  <url><loc>{SITE}{u}</loc><lastmod>{LASTMOD}</lastmod></url>")
     sitemap.append("</urlset>\n")
