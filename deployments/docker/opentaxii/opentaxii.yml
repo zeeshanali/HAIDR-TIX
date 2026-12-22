@@ -1,0 +1,50 @@
+# OpenTAXII 1.1.0 configuration for a HAIDR-TIX TAXII 2.1 server.
+#
+# This file contains NO secrets. OpenTAXII merges environment variables named
+# OPENTAXII_<SECTION>__<KEY> over this file; provide the secrets that way:
+#
+#   OPENTAXII_AUTH_API__PARAMETERS__SECRET=<random, 64+ hex characters>
+#   OPENTAXII_AUTH_API__PARAMETERS__DB_CONNECTION=postgresql+psycopg2://<user>:<password>@<host>/<db>
+#   OPENTAXII_TAXII2__PERSISTENCE_API__PARAMETERS__DB_CONNECTION=postgresql+psycopg2://<user>:<password>@<host>/<db>
+#   OPENTAXII_DOMAIN=<public host[:port]>
+#
+# The token secret is deliberately null below: OpenTAXII refuses to start until a
+# real secret is supplied, so the published default can never be used by accident.
+
+domain: "127.0.0.1:9000"
+support_basic_auth: yes
+return_server_error_details: no
+
+auth_api:
+  class: opentaxii.auth.sqldb.SQLDatabaseAPI
+  parameters:
+    db_connection: sqlite:////data/opentaxii-auth.db
+    create_tables: yes
+    secret: null
+    token_ttl_secs: 3600
+
+# TAXII 1.x is disabled: HAIDR-TIX speaks TAXII 2.1 only.
+taxii1: null
+
+taxii2:
+  persistence_api:
+    class: opentaxii.persistence.sqldb.Taxii2SQLDatabaseAPI
+    parameters:
+      db_connection: sqlite:////data/opentaxii-data.db
+      create_tables: yes
+  title: "HAIDR-TIX TAXII 2.1"
+  description: "Governed threat intelligence collections published by HAIDR-TIX (https://haidr.net)."
+  contact: "https://haidr.net"
+  # Discovery requires authentication; collections decide their own read access.
+  public_discovery: false
+  # 10 MiB per request. HAIDR-TIX reads this value from the API root and splits
+  # larger publications into several envelopes.
+  max_content_length: 10485760
+  # HAIDR objects declare their x_haidr_* properties through a STIX 2.1
+  # extension-definition, so they validate without the custom-property escape hatch.
+  allow_custom_properties: false
+  enforce_required_references: false
+
+logging:
+  opentaxii: info
+  root: warning

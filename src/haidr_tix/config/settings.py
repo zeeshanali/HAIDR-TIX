@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     taxii_api_root_url: str | None = None
     taxii_username: str | None = None
     taxii_password: SecretStr | None = None
+    taxii_token: SecretStr | None = None  # bearer token; takes precedence over username/password
     taxii_verify_tls: bool = True
     taxii_allow_insecure_localhost: bool = Field(
         default=False,

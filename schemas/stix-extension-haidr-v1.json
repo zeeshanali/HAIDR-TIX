@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zeeshanali/HAIDR-TIX/blob/main/schemas/stix-extension-haidr-v1.json",
+  "title": "HAIDR-TIX provenance and governance properties (STIX 2.1 toplevel-property-extension)",
+  "description": "Top-level properties added by HAIDR-TIX to STIX 2.1 indicators. Declared by extension-definition--<uuid5 'extension-definition|haidr-tix-governance-v1'> with extension_type toplevel-property-extension. Consumers that do not understand the extension can ignore these properties.",
+  "type": "object",
+  "properties": {
+    "x_haidr_tier": {
+      "description": "HAIDR confidence tier: high (curated candidate), contextual (hunting/context) or quarantine.",
+      "type": "string",
+      "enum": ["high", "contextual", "quarantine"]
+    },
+    "x_haidr_scope": {
+      "description": "Data scope. Public collections only ever contain 'public'.",
+      "type": "string",
+      "pattern": "^(public|private:[a-z0-9][a-z0-9_.-]{0,99})$"
+    },
+    "x_haidr_status": {
+      "type": "string",
+      "enum": ["active", "expired", "revoked", "quarantined"]
+    },
+    "x_haidr_tlp": {
+      "description": "Traffic Light Protocol 2.0 label (CLEAR is published with the STIX TLP:WHITE marking).",
+      "type": "string",
+      "enum": ["clear", "green", "amber", "amber+strict", "red"]
+    },
+    "x_haidr_observable_type": {
+      "type": "string",
+      "enum": [
+        "ipv4-addr", "ipv6-addr", "domain-name", "url", "file:sha256", "file:sha1", "file:md5",
+        "file:sha512", "user-agent", "stix-pattern"
+      ]
+    },
+    "x_haidr_severity": {
+      "type": "string",
+      "enum": ["informational", "low", "medium", "high", "critical"]
+    },
+    "x_haidr_sources": {
+      "description": "Identifiers of the HAIDR-TIX sources that contributed assertions.",
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "x_haidr_flags": {
+      "description": "Validation flags (e.g. shared_infrastructure, generic_user_agent, cidr_requires_review).",
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "x_haidr_frameworks": {
+      "description": "AI-assisted offensive frameworks the indicator is associated with (e.g. artex, cyberstrikeai).",
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "x_haidr_attributions": {
+      "description": "Attribution notices required by the licences of contributing sources.",
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "x_haidr_confidence_rationale": {
+      "description": "Ordered factors that produced the HAIDR confidence score.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["factor", "input", "contribution"],
+        "properties": {
+          "factor": {"type": "string"},
+          "input": {"type": "string"},
+          "contribution": {"type": "number"},
+          "note": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
