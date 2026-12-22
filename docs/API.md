@@ -63,12 +63,16 @@ To rotate a key, create a new one, move clients to it, then delete the old entry
 file and restart the service. A key file that contains plain keys, unknown roles or
 duplicate names is rejected at startup.
 
-Send the key in either header:
+Send the key as a bearer token (preferred: reverse proxies redact `Authorization` from
+their logs by default):
 
 ```http
 Authorization: Bearer <API_KEY>
-X-API-Key: <API_KEY>
 ```
+
+`X-API-Key: <API_KEY>` is also accepted for clients that cannot set `Authorization`. If you
+use it behind your own proxy, make sure the proxy does not log that header; the bundled
+Caddy configuration strips it from access logs.
 
 Keys are compared in constant time against every stored digest. Requests without a valid
 key get `401`; requests with a key whose role is too low get `403`. If no key file is
@@ -211,7 +215,7 @@ curl -s -H "Authorization: Bearer $KEY" \
   "$API/api/v1/indicators?scope=public&status=active&min_confidence=70&framework=artex&limit=200"
 
 # Everything waiting for review
-curl -s -H "X-API-Key: $KEY" "$API/api/v1/review/queue"
+curl -s -H "Authorization: Bearer $KEY" "$API/api/v1/review/queue"
 
 # Approve an indicator (analyst key)
 curl -s -X POST -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \

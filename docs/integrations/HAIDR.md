@@ -36,7 +36,7 @@ haidr_tix       ──── nothing ──────▶  HAIDR
 import haidr_tix
 from haidr_tix import Registry, validate_observable, ValidationPolicy
 
-result = validate_observable("domain-name", "c2.attacker-infra.net", ValidationPolicy())
+result = validate_observable("domain-name", "c2.attacker.example", ValidationPolicy())
 if not result.ok or result.flags:
     ...  # do not enforce; show result.errors / result.flags to an analyst
 

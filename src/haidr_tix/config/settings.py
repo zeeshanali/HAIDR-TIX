@@ -21,12 +21,17 @@ PACKAGE_DIR = Path(__file__).resolve().parent.parent
 DEFAULTS_DIR = PACKAGE_DIR / "config" / "defaults"
 
 
+PLACEHOLDER_SECRET = "CHANGE-ME"  # noqa: S105 - the marker that is refused, not a secret
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="HAIDR_TIX_",
         env_nested_delimiter="__",
         extra="ignore",
         validate_default=True,
+        # Validation errors must never echo the input: it holds every secret setting.
+        hide_input_in_errors=True,
     )
 
     environment: Literal["development", "staging", "production"] = "development"
@@ -104,6 +109,22 @@ class Settings(BaseSettings):
     # test-only switch: treat RFC 5737/3849 documentation ranges and RFC 2606 names as
     # publishable so synthetic fixtures can exercise the full pipeline. Refused in production.
     test_mode_allow_reserved: bool = False
+
+    @model_validator(mode="after")
+    def _guard_placeholders(self) -> Settings:
+        # A copied-but-unedited .env must fail closed, never run with a guessable secret.
+        candidates = {
+            "database_url": self.database_url,
+            "taxii_password": self.taxii_password.get_secret_value() if self.taxii_password else None,
+            "taxii_token": self.taxii_token.get_secret_value() if self.taxii_token else None,
+        }
+        for name, value in candidates.items():
+            if value and PLACEHOLDER_SECRET in value:
+                raise ValueError(
+                    f"{name} still contains the {PLACEHOLDER_SECRET} placeholder: "
+                    "run scripts/init-env.sh or set a real secret"
+                )
+        return self
 
     @model_validator(mode="after")
     def _guard_production(self) -> Settings:

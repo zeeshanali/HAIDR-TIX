@@ -27,10 +27,38 @@ var/
 .env
 .env.*
 !.env.example
+*.env
+!*.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
 secrets/
 keys/
+api-keys.yaml
+*.dump
+*.sql.gz
+
+# Infrastructure state and variables (hold generated passwords in plain text)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraform.tfstate.lock.info
+kubeconfig
+*.kubeconfig
 
 # Editors / OS
 .idea/

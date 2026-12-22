@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class ApiSettings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="HAIDR_TIX_", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="HAIDR_TIX_", extra="ignore", hide_input_in_errors=True)
 
     session_secret: SecretStr | None = Field(
         default=None,

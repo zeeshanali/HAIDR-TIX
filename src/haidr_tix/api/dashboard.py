@@ -65,7 +65,9 @@ def current_session(request: Request, state: StateDep) -> DashboardSession:
     if state.signer is None:  # pragma: no cover - router is not mounted without a signer
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "dashboard disabled")
     sess = state.signer.load(request.cookies.get(SESSION_COOKIE))
-    if sess is None:
+    # A valid signature is not enough: the key that opened the session must still be
+    # registered with the same role, so removing or rotating a key ends its sessions.
+    if sess is None or not state.keys.session_still_valid(sess.principal, sess.key_fingerprint):
         raise LoginRequired
     return sess
 
@@ -119,7 +121,7 @@ def login(
         state.throttle.record_failure(client)
         return RedirectResponse("/admin/login?error=invalid", status.HTTP_303_SEE_OTHER)
     state.throttle.reset(client)
-    token, _ = state.signer.issue(principal)
+    token, _ = state.signer.issue(principal, key_fingerprint=state.keys.fingerprint(principal.name) or "")
     resp = RedirectResponse("/admin/", status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
         SESSION_COOKIE, token, max_age=state.signer.ttl_seconds, httponly=True, samesite="strict",

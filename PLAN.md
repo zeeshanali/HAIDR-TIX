@@ -163,7 +163,7 @@ list the remaining limitations.
   provisioned without permission.
 
 ### Phase 13: Testing and quality assurance
-- The full test matrix from the brief, with every capability labelled unit-tested, integration-tested,
+- The full test matrix from the requirements ([REQUIREMENTS.md](REQUIREMENTS.md)), with every capability labelled unit-tested, integration-tested,
   mock-tested or untested.
 
 ### Phase 14: Open-source release preparation

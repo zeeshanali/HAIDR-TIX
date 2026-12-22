@@ -1,6 +1,6 @@
 """Guardrails for optional analyst assistants.
 
-The brief's MUST-NOTs and how each is enforced in code:
+The assistant MUST-NOTs from REQUIREMENTS.md and how each is enforced in code:
 
 =============================================  ==============================================================
 An assistant must not...                       Enforcement

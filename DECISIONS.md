@@ -52,7 +52,7 @@ leak or depend on HAIDR platform internals.
 **Status:** Accepted (2026-12-22)
 
 **Context.**
-- The brief asks for a maintained, established open-source TAXII server and not a
+- The requirements ask for a maintained, established open-source TAXII server and not a
   self-built one.
 - Research on 2026-12-22 found the following:
   - The MISP project maintains the fork `MISP/OpenTAXII`. It is published on PyPI as

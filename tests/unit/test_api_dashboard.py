@@ -9,7 +9,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from haidr_tix.api.app import create_app
-from haidr_tix.api.auth import Principal, Role
+from haidr_tix.api.auth import ApiKeyStore, Principal, Role, hash_key
 from haidr_tix.api.config import ApiSettings
 from haidr_tix.api.session import SESSION_COOKIE, SessionSigner
 from haidr_tix.config.settings import Settings
@@ -124,9 +124,27 @@ def test_tampered_and_expired_sessions_rejected(env: ApiEnv) -> None:
     env.client.cookies.clear()
     env.client.cookies.set(SESSION_COOKIE, expired)
     assert env.client.get("/admin/", follow_redirects=False).status_code == 303
+    # a correctly signed session is still refused unless it is bound to a current key
     env.client.cookies.clear()
     env.client.cookies.set(SESSION_COOKIE, signer.issue(Principal(name="ok", role=Role.READER))[0])
+    assert env.client.get("/admin/", follow_redirects=False).status_code == 303
+    reader = Principal(name="reader-key", role=Role.READER)
+    current = hash_key(env.keys["reader"])[:16]
+    env.client.cookies.clear()
+    env.client.cookies.set(SESSION_COOKIE, signer.issue(reader, key_fingerprint="0" * 16)[0])
+    assert env.client.get("/admin/", follow_redirects=False).status_code == 303
+    env.client.cookies.clear()
+    env.client.cookies.set(SESSION_COOKIE, signer.issue(reader, key_fingerprint=current)[0])
     assert env.client.get("/admin/", follow_redirects=False).status_code == 200
+
+
+def test_removing_a_key_ends_its_dashboard_sessions(env: ApiEnv) -> None:
+    login(env.client, env.keys["analyst"])
+    assert env.client.get("/admin/", follow_redirects=False).status_code == 200
+    state = env.client.app.state.haidr  # type: ignore[attr-defined]
+    remaining = [e for e in state.keys._entries if e.name != "analyst-key"]
+    state.keys = ApiKeyStore(remaining)
+    assert env.client.get("/admin/", follow_redirects=False).status_code == 303
 
 
 def test_audit_history_admin_only(env: ApiEnv) -> None:

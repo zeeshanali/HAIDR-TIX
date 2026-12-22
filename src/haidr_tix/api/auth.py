@@ -85,6 +85,9 @@ class ApiKeysFile(BaseModel):
     keys: list[ApiKeyEntry] = Field(default_factory=list)
 
 
+SESSION_FINGERPRINT_LENGTH = 16
+
+
 def hash_key(raw_key: str) -> str:
     return hashlib.sha256(raw_key.encode("utf-8")).hexdigest()
 
@@ -129,6 +132,26 @@ class ApiKeyStore:
         if match is None:
             return None
         return Principal(name=match.name, role=Role.parse(match.role))
+
+    def fingerprint(self, name: str) -> str | None:
+        """Short, non-reversible tag of the key currently registered under ``name``.
+
+        Dashboard sessions carry it, so removing, rotating or re-roling a key ends
+        every session that was opened with the old key.
+        """
+        for entry in self._entries:
+            if entry.name == name:
+                return entry.sha256[:SESSION_FINGERPRINT_LENGTH]
+        return None
+
+    def session_still_valid(self, principal: Principal, fingerprint: str) -> bool:
+        """True only if ``principal`` still exists with the same role and key."""
+        for entry in self._entries:
+            if entry.name == principal.name:
+                return Role.parse(entry.role) == principal.role and hmac.compare_digest(
+                    entry.sha256[:SESSION_FINGERPRINT_LENGTH], fingerprint
+                )
+        return False
 
 
 def extract_key(authorization: str | None, x_api_key: str | None) -> str | None:

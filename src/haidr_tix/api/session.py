@@ -37,6 +37,7 @@ class DashboardSession:
     principal: Principal
     csrf: str
     expires_at: int
+    key_fingerprint: str = ""
 
 
 class SessionSigner:
@@ -65,13 +66,24 @@ class SessionSigner:
             return None
         return data if isinstance(data, dict) else None
 
-    def issue(self, principal: Principal, now: float | None = None) -> tuple[str, DashboardSession]:
+    def issue(
+        self, principal: Principal, now: float | None = None, *, key_fingerprint: str = ""
+    ) -> tuple[str, DashboardSession]:
         now_i = int(now if now is not None else time.time())
         session = DashboardSession(
-            principal=principal, csrf=secrets.token_urlsafe(32), expires_at=now_i + self.ttl_seconds
+            principal=principal,
+            csrf=secrets.token_urlsafe(32),
+            expires_at=now_i + self.ttl_seconds,
+            key_fingerprint=key_fingerprint,
         )
         token = self.sign_value(
-            {"n": principal.name, "r": principal.role.label, "c": session.csrf, "e": session.expires_at}
+            {
+                "n": principal.name,
+                "r": principal.role.label,
+                "c": session.csrf,
+                "e": session.expires_at,
+                "k": key_fingerprint,
+            }
         )
         return token, session
 
@@ -83,11 +95,14 @@ class SessionSigner:
             expires = int(data["e"])  # type: ignore[call-overload]
             principal = Principal(name=str(data["n"]), role=Role.parse(str(data["r"])))
             csrf = str(data["c"])
-        except (KeyError, ValueError, TypeError):
+            fingerprint = str(data.get("k", ""))
+        except (KeyError, ValueError, TypeError, AttributeError):
             return None
         if expires < int(now if now is not None else time.time()):
             return None
-        return DashboardSession(principal=principal, csrf=csrf, expires_at=expires)
+        return DashboardSession(
+            principal=principal, csrf=csrf, expires_at=expires, key_fingerprint=fingerprint
+        )
 
     # login-form CSRF (before a session exists): signed random nonce in a cookie
     def issue_login_csrf(self) -> tuple[str, str]:
