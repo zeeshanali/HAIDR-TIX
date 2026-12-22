@@ -1,0 +1,38 @@
+# Virtual environments (always use a venv; never commit it)
+.venv/
+.venv-*/
+venv/
+
+# Python build/cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Runtime data: registry databases, quarantined raw artifacts, exports, locks
+var/
+*.db
+*.sqlite
+*.sqlite3
+*.lock
+
+# Secrets and keys: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+keys/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

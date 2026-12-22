@@ -1,0 +1,27 @@
+HAIDR-TIX — HAIDR Threat Intelligence Exchange
+Copyright 2026 The HAIDR-TIX Authors
+
+This product is part of the HAIDR (Harnessing AI for Defense & Red Teaming)
+project and is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party threat intelligence
+-------------------------------
+HAIDR-TIX does not bundle third-party threat intelligence in this repository.
+Intelligence ingested at run time keeps its original source attribution,
+licence and handling (TLP) metadata, and is published only after the source's
+licence has been reviewed (see config/sources.yaml and docs/sources/).
+Exports carry the attribution notices their sources require.
+
+Third-party software
+--------------------
+HAIDR-TIX depends on open-source packages that are installed separately and
+carry their own licences, including: stix2, stix2-validator, taxii2-client
+(BSD-3-Clause, OASIS Open), FastAPI, Pydantic, SQLAlchemy, Alembic, HTTPX,
+Typer, PyYAML, prometheus-client and cryptography. The optional staging TAXII
+server, OpenTAXII (misp-opentaxii), is BSD-3-Clause and runs as a separate
+service; it is not distributed with this package.
+
+MITRE ATT&CK® is a registered trademark of The MITRE Corporation. Microsoft
+Sentinel and Microsoft Defender are trademarks of Microsoft Corporation. Other
+names are trademarks of their respective owners. Their use here is for
+identification and interoperability only and does not imply endorsement.
