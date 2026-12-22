@@ -1,12 +1,12 @@
-# HAIDR-TIX v0.1.0: release notes (DRAFT, release candidate)
+# HAIDR-TIX v0.1.0: release notes
 
-> Draft. Not yet tagged or published. Final test results are recorded in ROADMAP.md
-> before tagging.
+> Released 2026-12-22. First public release, **experimental**: see
+> [Known limitations](#known-limitations) and the test log in [ROADMAP.md](../ROADMAP.md).
 
 HAIDR-TIX is an open-source, defensive threat intelligence exchange for AI-assisted
 offensive frameworks (ARTEX, CyberStrikeAI, Cairn, PentAGI, HexStrike, Strix and others),
 and part of the HAIDR ecosystem (<https://haidr.net>). Website: <https://tix.haidr.net>.
-This first release candidate
+This first release
 provides the complete pipeline from approved sources to Microsoft Sentinel and other
 platforms.
 

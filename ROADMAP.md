@@ -21,7 +21,7 @@ items. It is updated at the end of every phase.
 | 11 | HAIDR integration and optional AI capabilities | ✅ Done (read-only MCP; AI assistant advisory only) | `fbb6734` |
 | 12 | Deployment architecture | 🧪 Compose stack verified locally; cloud and Kubernetes templates validated in CI, not integration-tested (OI-21) | `afb93b7` |
 | 13 | Testing and quality assurance | 🔄 Automated suite complete; live-platform validation outstanding | `b638005`, `fa088c8` |
-| 14 | Open-source release preparation (v0.1.0 RC) | 🔄 Prepared; **no tag or release until the owner approves** | `afb93b7` |
+| 14 | Open-source release preparation | ✅ v0.1.0 released 2026-12-22 (experimental); signed artifacts and images | `afb93b7`, `v0.1.0` |
 | — | Project website (tix.haidr.net) | ✅ Live | `2623718`, `c6a4d92` |
 
 Legend: ✅ done and tested · 🧪 built and tested without the live platform · 🔄 in progress.
@@ -98,7 +98,7 @@ are not withdrawn early, OI-19), and a flood guard approves nothing when more th
 
 ## Limitations (current)
 
-- **Experimental release candidate.** Nothing has run against a live Sentinel workspace,
+- **Experimental release.** Nothing has run against a live Sentinel workspace,
   cloud firewall, WAF or SIEM yet. Every platform output is a review package, and every
   detection rule is marked *experimental* until it has been validated against real telemetry.
 - **No public feed.** `https://taxii.haidr.net/taxii2/` is proposed only (OI-11). Run your

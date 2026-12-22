@@ -8,7 +8,10 @@ minor versions may contain breaking changes; they are always listed here.
 
 ## [Unreleased]
 
-Planned as **0.1.0** (first release candidate). Not yet tagged or released.
+## [0.1.0] - 2026-12-22
+
+First public release (experimental). Release notes:
+[docs/RELEASE_NOTES_v0.1.0.md](docs/RELEASE_NOTES_v0.1.0.md).
 
 ### Added
 - Planning and governance documents: plan, architecture, requirements, threat model,

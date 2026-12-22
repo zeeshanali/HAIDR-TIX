@@ -20,7 +20,7 @@
   <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-blue.svg"></a>
   <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue.svg">
   <img alt="STIX 2.1 / TAXII 2.1" src="https://img.shields.io/badge/STIX%202.1-TAXII%202.1-informational.svg">
-  <img alt="Status: v0.1.0 release candidate" src="https://img.shields.io/badge/status-v0.1.0%20release%20candidate-orange.svg">
+  <a href="https://github.com/zeeshanali/HAIDR-TIX/releases"><img alt="Release" src="https://img.shields.io/github/v/release/zeeshanali/HAIDR-TIX?label=release&color=orange"></a>
   <a href="https://tix.haidr.net"><img alt="Website: tix.haidr.net" src="https://img.shields.io/badge/website-tix.haidr.net-5cb0ef.svg"></a>
 </p>
 
@@ -52,7 +52,7 @@ HAIDR-TIX is part of the **HAIDR (Harnessing AI for Defense & Red Teaming) ecosy
 community. Use it as a Python library or deploy it on its own: on-premises, or on any
 cloud.
 
-> **Status: v0.1.0 release candidate (experimental).** The pipeline, registry, STIX/TAXII
+> **Status: v0.1.0, experimental.** The pipeline, registry, STIX/TAXII
 > publication and adapters are covered by automated tests. The cloud templates are
 > validated in CI. They and the Sentinel analytics rules have **not** yet been tested in
 > live tenants: see [COMPATIBILITY.md](COMPATIBILITY.md) and [ROADMAP.md](ROADMAP.md) for

@@ -8,7 +8,7 @@ responsible reports.
 
 | Version | Supported |
 |---|---|
-| 0.1.x (release candidate) | Yes: security fixes |
+| 0.1.x (experimental) | Yes: security fixes |
 | < 0.1 / unreleased branches | No |
 
 Once 1.0 is released, the latest minor release and the previous minor release receive
