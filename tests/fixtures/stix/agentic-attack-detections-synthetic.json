@@ -1,0 +1,489 @@
+{
+ "type": "bundle",
+ "id": "bundle--87a2141f-c338-5ce2-a23f-5d907775228c",
+ "objects": [
+  {
+   "type": "identity",
+   "spec_version": "2.1",
+   "id": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "name": "Example Detections Project",
+   "identity_class": "organization"
+  },
+  {
+   "type": "tool",
+   "spec_version": "2.1",
+   "id": "tool--f257d35f-8909-5e75-ab5b-f0ae527b2686",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "name": "ARTEX",
+   "aliases": [
+    "Example Alias"
+   ],
+   "description": "Synthetic tool object mirroring the upstream structure.",
+   "tool_types": [
+    "exploitation"
+   ]
+  },
+  {
+   "type": "tool",
+   "spec_version": "2.1",
+   "id": "tool--9faa52d5-a0c1-59e2-ae59-99ff675e11d1",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "name": "CyberStrikeAI",
+   "tool_types": [
+    "exploitation"
+   ]
+  },
+  {
+   "type": "intrusion-set",
+   "spec_version": "2.1",
+   "id": "intrusion-set--e9e3813f-0190-5e0a-9bc6-66aea3f67518",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "name": "EXAMPLE PANDA"
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--25ea022c-fbea-5ca1-9948-b4dc88cc9920",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX user_agent: synthetic-enrich/1.0",
+   "description": "Synthetic fixture: ARTEX user_agent: synthetic-enrich/1.0.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[network-traffic:extensions.'http-request-ext'.request_header.'User-Agent' = 'synthetic-enrich/1.0']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--04697731-5119-54d2-b9ff-3aa67be0e3bc",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX user_agent prefix: synthetic-fetch/",
+   "description": "Synthetic fixture: ARTEX user_agent prefix: synthetic-fetch/.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[network-traffic:extensions.'http-request-ext'.request_header.'User-Agent' LIKE 'synthetic-fetch/%']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--91139e67-c932-521f-a017-3aaf8bc4ccd9",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX ipv4: 192.0.2.10",
+   "description": "Synthetic fixture: ARTEX ipv4: 192.0.2.10.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[ipv4-addr:value = '192.0.2.10']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 60,
+   "labels": [
+    "artex",
+    "medium"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ],
+   "valid_until": "2027-04-19T00:00:00Z"
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--6d10f004-d927-5dc9-b924-b5b2aaeb55ec",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "CyberStrikeAI ipv4: 198.51.100.23",
+   "description": "Synthetic fixture: CyberStrikeAI ipv4: 198.51.100.23.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[ipv4-addr:value = '198.51.100.23']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 30,
+   "labels": [
+    "cyberstrikeai",
+    "low"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ],
+   "valid_until": "2027-05-01T00:00:00Z"
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--fef2399a-d4ee-5888-8ae0-994df87992ef",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "CyberStrikeAI ipv6: 2001:db8::1",
+   "description": "Synthetic fixture: CyberStrikeAI ipv6: 2001:db8::1.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[ipv6-addr:value = '2001:db8::1']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 30,
+   "labels": [
+    "cyberstrikeai",
+    "low"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--0e6dd18f-44b5-534c-9922-569bd660e9d3",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX domain: c2.example.com",
+   "description": "Synthetic fixture: ARTEX domain: c2.example.com.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[domain-name:value = 'c2.example.com']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--f03901b2-b7d8-5f40-9f08-85c38c7aba3b",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX url",
+   "description": "Synthetic fixture: ARTEX url.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[url:value = 'https://payload.example.com/stage.sh']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--5127dec8-7a0f-5158-9180-e2a888c5a7e2",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX uri_string: /zzz-synthetic-probe",
+   "description": "Synthetic fixture: ARTEX uri_string: /zzz-synthetic-probe.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[url:value LIKE '%/zzz-synthetic-probe%']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--7b388b30-afa7-550a-acbe-3166cb9ce246",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX sha256",
+   "description": "Synthetic fixture: ARTEX sha256.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[file:hashes.'SHA-256' = '76251f946efaea27d5abbe75c3c5e60d2462e7cc83dfb52b210435d76dd05524']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--be2496e1-4bca-5364-9855-0911eea72c48",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "CyberStrikeAI md5",
+   "description": "Synthetic fixture: CyberStrikeAI md5.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[file:hashes.MD5 = 'cb3e1cf736c81ae4f06c3c7aea3768ee']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 60,
+   "labels": [
+    "cyberstrikeai",
+    "medium"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--208ff3fd-ae29-5ff5-86fd-0c8258c9a85e",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX file_path",
+   "description": "Synthetic fixture: ARTEX file_path.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[directory:path = 'C:\\\\ProgramData\\\\example\\\\']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 85,
+   "labels": [
+    "artex",
+    "high"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--1fd51d88-106f-55c1-af7c-f439a4e4d33d",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "ARTEX domain with ATT&CK ref",
+   "description": "Synthetic fixture: ARTEX domain with ATT&CK ref.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[domain-name:value = 'stage.example.net']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 60,
+   "labels": [
+    "artex",
+    "medium"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    },
+    {
+     "source_name": "mitre-attack",
+     "external_id": "T1190",
+     "url": "https://attack.mitre.org/techniques/T1190/"
+    }
+   ],
+   "object_marking_refs": [
+    "marking-definition--bab4a63c-aed9-4cf5-a766-dfca5abac2bb"
+   ]
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--efaf5b0e-1ea4-57ee-9153-16e8366781ef",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "created_by_ref": "identity--a61f9677-7d94-5fd7-8573-a2f4b2084a37",
+   "name": "Revoked synthetic indicator",
+   "description": "Synthetic fixture: Revoked synthetic indicator.",
+   "indicator_types": [
+    "malicious-activity"
+   ],
+   "pattern": "[ipv4-addr:value = '203.0.113.99']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-09T00:00:00Z",
+   "confidence": 30,
+   "labels": [
+    "artex",
+    "low"
+   ],
+   "external_references": [
+    {
+     "source_name": "Example Research",
+     "url": "https://research.example.com/report-1"
+    }
+   ],
+   "revoked": true
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--a5c94a4a-bcd9-54c3-8bdc-c529f9885711",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "name": "missing pattern",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-21T00:00:00.000Z"
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--not-a-uuid",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "pattern": "[ipv4-addr:value = '192.0.2.77']",
+   "pattern_type": "stix",
+   "valid_from": "2026-11-21T00:00:00.000Z"
+  },
+  {
+   "type": "indicator",
+   "spec_version": "2.1",
+   "id": "indicator--2e758255-6e2b-5097-8491-679c7eb2b729",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "pattern": "title: x",
+   "pattern_type": "sigma",
+   "valid_from": "2026-11-21T00:00:00.000Z"
+  },
+  "not-an-object",
+  {
+   "type": "x-example-custom",
+   "spec_version": "2.1",
+   "id": "x-example-custom--6031e0d4-a2f2-5af3-a750-d01ea419ac34",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z"
+  },
+  {
+   "type": "relationship",
+   "spec_version": "2.1",
+   "id": "relationship--50774409-94a2-54a7-9481-d55dc3b4d8b1",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "relationship_type": "indicates",
+   "source_ref": "indicator--25ea022c-fbea-5ca1-9948-b4dc88cc9920",
+   "target_ref": "tool--f257d35f-8909-5e75-ab5b-f0ae527b2686"
+  },
+  {
+   "type": "relationship",
+   "spec_version": "2.1",
+   "id": "relationship--5152cf40-578d-55b9-8dc6-d7c9154ad2f3",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "relationship_type": "indicates",
+   "source_ref": "indicator--6d10f004-d927-5dc9-b924-b5b2aaeb55ec",
+   "target_ref": "tool--9faa52d5-a0c1-59e2-ae59-99ff675e11d1"
+  },
+  {
+   "type": "relationship",
+   "spec_version": "2.1",
+   "id": "relationship--1142c82a-893a-522f-9cf7-a68aa810878b",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "relationship_type": "indicates",
+   "source_ref": "indicator--be2496e1-4bca-5364-9855-0911eea72c48",
+   "target_ref": "tool--f257d35f-8909-5e75-ab5b-f0ae527b2686"
+  },
+  {
+   "type": "relationship",
+   "spec_version": "2.1",
+   "id": "relationship--ce3b0139-348c-519b-90ad-9dab771a0a8f",
+   "created": "2026-11-21T00:00:00.000Z",
+   "modified": "2026-11-21T00:00:00.000Z",
+   "relationship_type": "uses",
+   "source_ref": "intrusion-set--e9e3813f-0190-5e0a-9bc6-66aea3f67518",
+   "target_ref": "tool--f257d35f-8909-5e75-ab5b-f0ae527b2686"
+  }
+ ]
+}

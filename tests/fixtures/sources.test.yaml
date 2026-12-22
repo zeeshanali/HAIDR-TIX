@@ -1,2 +1,70 @@
+# Synthetic test sources (local files only; no network). Paths are relative to this file.
+# All data uses RFC 5737/3849 documentation addresses and RFC 2606 names.
 version: 1
-sources: []
+sources:
+  - id: fixture-source
+    name: Synthetic agentic-attack STIX bundle
+    owner: HAIDR-TIX test fixtures
+    adapter: local_fixture
+    mode: ingest
+    enabled: true
+    scope: private:fixtures
+    format: stix2.1-bundle
+    schedule: indicators
+    reliability: C
+    reliability_rationale: Synthetic test data.
+    license: {spdx: Apache-2.0, redistribution: allowed}
+    tlp: green
+    integrity:
+      pinned_sha256:
+        agentic-attack-detections-synthetic.json: 4f9a85f0cadafbc6a3d35edd99d69bc0c5b084fce2df6cd974d0c08043821d07
+    options:
+      path: stix/agentic-attack-detections-synthetic.json
+
+  - id: fixture-csv
+    name: Synthetic CSV indicators
+    owner: HAIDR-TIX test fixtures
+    adapter: local_fixture
+    mode: ingest
+    enabled: true
+    scope: private:fixtures
+    format: csv
+    schedule: indicators
+    reliability: C
+    license: {spdx: Apache-2.0, redistribution: allowed}
+    options:
+      path: csv/indicators.csv
+      parser:
+        mapping:
+          value: value
+          type: type
+          frameworks: framework
+          confidence: confidence
+          reference_url: reference
+          reference_name: source
+          first_seen: first_seen
+          valid_until: review_by
+
+  - id: fixture-ecs
+    name: Synthetic ECS NDJSON indicators
+    owner: HAIDR-TIX test fixtures
+    adapter: local_fixture
+    mode: ingest
+    enabled: true
+    scope: private:fixtures
+    format: ecs-ndjson
+    schedule: indicators
+    reliability: C
+    license: {spdx: Apache-2.0, redistribution: allowed}
+    options:
+      path: ecs/indicators.ndjson
+
+  - id: fixture-disabled
+    name: Disabled synthetic source
+    owner: HAIDR-TIX test fixtures
+    adapter: local_fixture
+    enabled: false
+    scope: private:fixtures
+    format: csv
+    options:
+      path: csv/indicators.csv

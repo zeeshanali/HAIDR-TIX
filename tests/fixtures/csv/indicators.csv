@@ -1,0 +1,10 @@
+# Synthetic indicators (RFC 5737/3849, RFC 2606). Columns mirror a community CSV.
+type,value,framework,confidence,source,reference,first_seen,review_by
+ipv4,192.0.2.44,artex,medium,Example Research,https://research.example.com/report-2,2026-10-01,2027-03-30
+ipv6,2001:db8::44,cyberstrikeai,low,Example Research,https://research.example.com/report-2,2026-10-01,2027-03-30
+domain,update.example.org,artex,high,Example Research,https://research.example.com/report-3,2026-10-02,
+url,https://drop.example.com/a.ps1,artex,high,Example Research,https://research.example.com/report-3,2026-10-02,
+user_agent,synthetic-scanner/2.0,cyberstrikeai,high,Example Research,https://research.example.com/report-4,2026-10-03,
+sha256,2356653aec3c58c5c0554d859f5c9843b354126ad16ef53456686210ebcd55c6,artex,high,Example Research,https://research.example.com/report-4,2026-10-03,
+mutex,Global\\ExampleMutex,artex,high,Example Research,https://research.example.com/report-5,2026-10-04,
+ipv4,,artex,high,Example Research,https://research.example.com/report-5,2026-10-04,

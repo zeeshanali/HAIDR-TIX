@@ -1,0 +1,38 @@
+# Example curated file: copy it into the deployment's curated directory
+# (HAIDR_TIX_CURATED_DIR, default var/curated/) under a new name, replace the
+# synthetic values with what you transcribed from a report, and enable the matching
+# curated_file source in config/sources.yaml.
+#
+# Every value below is synthetic: RFC 5737/3849 documentation addresses and
+# RFC 2606 names. Never commit real intelligence you are not licensed to share.
+version: 1
+title: Example transcription of a vendor report (synthetic)
+publisher: Example Vendor Threat Intelligence
+retrieved_at: 2026-12-22
+defaults:
+  frameworks: [example-framework]
+  confidence: 70          # 0-100; your judgement of the report, not of each value
+  tlp: clear              # TLP of the published report
+  valid_days: 180         # valid_until = retrieved_at + valid_days unless set per indicator
+  evidence:
+    - source_name: Example Vendor Threat Intelligence
+      url: https://vendor.example.com/blog/example-report
+indicators:
+  - type: user-agent
+    value: "example-enrich/*"          # trailing * = prefix match
+    description: Default user agent of the framework's enrichment requests.
+    attack_techniques: [T1595.002]
+  - type: user-agent
+    value: "example-fetch/*"
+    description: Default user agent of the agents' built-in web-fetch tool.
+    attack_techniques: [T1595.002]
+  - type: ipv4
+    value: 192.0.2.25
+    description: Address reported as hosting a framework console.
+    confidence: 50                     # hosting addresses are reassigned; lower confidence
+    valid_until: 2027-03-31
+  - type: domain
+    value: update.example.net
+    frameworks: [example-framework]
+    indicator_types: [anomalous-activity]
+    description: Framework update host; a hit may be your own red team.

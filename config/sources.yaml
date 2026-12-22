@@ -1,0 +1,671 @@
+# HAIDR-TIX source registry.
+#
+# Every source here was researched before it was added; docs/sources/SOURCE_RESEARCH.md
+# holds the full Phase 1 report, evidence and open items (OI-n).
+#
+# Rules (see docs/SOURCE_GOVERNANCE.md):
+# - No secrets in this file. `auth` names environment variables only.
+# - A source is not publishable until its licence review is recorded
+#   (license.reviewed: true with reviewed_by and reviewed_at).
+# - `allowed_hosts` is the complete list of hosts a source may contact, including
+#   redirect targets. Review a redirect before widening the list.
+# - mode: ingest  -> parsed into the registry
+#   mode: monitor -> raw content stored for analysts and changes audited; never parsed
+#   mode: lead    -> recorded only; never fetched automatically, never ingested
+#
+# GitHub sources work without a token (60 API requests per hour per address). For
+# scheduled runs set GITHUB_TOKEN (a fine-grained token with public read-only access).
+version: 1
+sources:
+
+  # ------------------------------------------------------------------ primary feed
+  - id: threatdefence-agentic-attack-detections
+    name: ThreatDefence Agentic Attack Detections (STIX 2.1 release asset)
+    owner: ThreatDefence Pty Ltd and contributors
+    adapter: github_release
+    mode: ingest
+    enabled: true
+    scope: public
+    url: https://github.com/ThreatDefence/agentic-attack-detections/releases
+    homepage: https://github.com/ThreatDefence/agentic-attack-detections
+    format: stix2.1-bundle
+    update_frequency: >-
+      Several releases a week while the project is young: eight releases from
+      v2.11.0 (2026-11-24) to v2.16.0 (2026-12-11).
+    schedule: indicators
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts:
+      - api.github.com
+      - github.com
+      - release-assets.githubusercontent.com
+      - objects.githubusercontent.com
+    license:
+      spdx: MIT
+      redistribution: attribution_required
+      attribution: >-
+        Agentic Attack Detections, Copyright (c) 2026 ThreatDefence Pty Ltd and
+        contributors, MIT License.
+        https://github.com/ThreatDefence/agentic-attack-detections
+      terms_url: https://github.com/ThreatDefence/agentic-attack-detections/blob/main/LICENSE
+      reviewed: false
+      notes: >-
+        MIT licence; the README says the indicators may be used in your own products
+        and feeds. Each indicator cites a third-party report (OI-1: confirm that
+        republishing values taken from those reports is acceptable).
+    tlp: clear
+    reliability: B
+    reliability_rationale: >-
+      Usually reliable. A maintained detection project with a public changelog and
+      CI-validated rules. Each indicator names the public report it came from
+      (Microsoft, CrowdStrike, Google, Datadog, Wiz, Team Cymru and others) and was
+      checked against it. Not A: it aggregates third-party reporting, the project began
+      in 2026, and its README says no rule has yet been tested against a captured
+      intrusion.
+    indicator_types:
+      - ipv4-addr
+      - ipv6-addr
+      - domain-name
+      - url
+      - file:sha256
+      - file:md5
+      - user-agent
+      - stix-pattern (URL path, file name, directory and account patterns)
+    detection_rules: [KQL (Sentinel, Defender XDR), Sigma, Suricata, Zeek, YARA, Splunk SPL, Elastic, WAF rules, CloudWatch]
+    frameworks: []   # carried per indicator in the bundle labels and relationships
+    integrity:
+      require: true
+      sha256sums_asset: SHA256SUMS.txt
+      use_github_digest: true
+    limits:
+      max_bytes: 67108864   # 64 MiB; the v2.16.0 bundle is about 1.6 MB
+    options:
+      repo: ThreatDefence/agentic-attack-detections
+      tag: latest
+      assets: [agentic-attack-detections-stix2.1.json]
+      complete_snapshot: true
+    research:
+      researched_at: 2026-12-22
+      verification: >-
+        Verified 2026-12-22 through the GitHub API: release v2.16.0 (2026-12-11) has
+        21 assets. agentic-attack-detections-stix2.1.json (SHA-256
+        35bd0f7674e11ebb80a28be6e1682422017c6d15842ab97f9b4a7c6db6997b45) matches
+        SHA256SUMS.txt and GitHub's asset digest. The bundle holds 2,272 objects:
+        1,065 indicators, 1,107 relationships, 82 tools, 17 intrusion sets and
+        1 identity.
+      api: GitHub REST API (releases/latest) plus release asset downloads
+      auth: None required; an optional GITHUB_TOKEN raises the rate limit
+      licence: MIT (repository LICENSE; GitHub licence API reports MIT)
+      integrity_mechanism: >-
+        A SHA256SUMS.txt release asset plus a GitHub per-asset sha256 digest; both are
+        enforced (require: true). No signature.
+      markings: >-
+        The bundle has no object_marking_refs. TLP:CLEAR is assumed because the
+        repository is public (OI-2).
+      confidence_mapping: >-
+        Labels are [framework, high|medium|low] with confidence 85/60/30.
+        valid_until is set on hosting addresses (180-day review).
+      last_upstream_update: 2026-12-11 (v2.16.0)
+      last_successful_update: see `haidr-tix status`
+      evidence:
+        - https://github.com/ThreatDefence/agentic-attack-detections
+        - https://github.com/ThreatDefence/agentic-attack-detections/releases/tag/v2.16.0
+        - https://api.github.com/repos/ThreatDefence/agentic-attack-detections/releases/latest
+      open_items: [OI-1, OI-2, OI-10]
+
+  - id: threatdefence-agentic-attack-detections-repo
+    name: ThreatDefence Agentic Attack Detections (repository rules, monitor)
+    owner: ThreatDefence Pty Ltd and contributors
+    adapter: github_repo
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://github.com/ThreatDefence/agentic-attack-detections
+    format: git
+    update_frequency: Daily commits (last push 2026-12-22)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com]
+    license:
+      spdx: MIT
+      redistribution: attribution_required
+      terms_url: https://github.com/ThreatDefence/agentic-attack-detections/blob/main/LICENSE
+      reviewed: false
+    tlp: clear
+    reliability: B
+    reliability_rationale: Same project as the release feed. Commits between releases are unreleased work.
+    indicator_types: []
+    detection_rules: [KQL, Sigma, Suricata, Zeek, YARA, Splunk SPL, Elastic, WAF rules]
+    options:
+      repo: ThreatDefence/agentic-attack-detections
+      ref: main
+    notes: >-
+      Monitor only. A new head commit on main is recorded and audited so analysts can
+      review rule changes, KQL in particular, before the next release. Nothing is
+      parsed or published from this source.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (GitHub API; default branch main; MIT; not archived)
+      api: GitHub REST API (commits/{ref})
+      auth: None required; optional GITHUB_TOKEN
+      licence: MIT
+      integrity_mechanism: Git commit SHA (content-addressed)
+      last_upstream_update: 2026-12-22 (push)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://github.com/ThreatDefence/agentic-attack-detections]
+      open_items: [OI-10]
+
+  # ------------------------------------------------------------- vendor reporting
+  - id: microsoft-artex-blog
+    name: "Microsoft Security Blog: What defenders need to know about ARTEX"
+    owner: Microsoft Threat Intelligence
+    adapter: web_page
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+    format: html
+    update_frequency: A static article (published 2026-11-25), possibly updated later
+    schedule: rules
+    api_available: false
+    auth_required: false
+    allowed_hosts: [www.microsoft.com]
+    license:
+      spdx: Microsoft Terms of Use
+      redistribution: unknown
+      terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
+      reviewed: false
+      notes: Article text is not redistributed. Facts are transcribed into a curated file (see microsoft-aof-curated).
+    tlp: clear
+    reliability: B
+    reliability_rationale: >-
+      Usually reliable. First-party analysis by Microsoft Threat Intelligence with
+      telemetry-backed observations. The article itself warns that indicators such as
+      user agents are changeable.
+    indicator_types: [user-agent (artex-enrich/*, norma/*)]
+    detection_rules: [KQL (Sentinel, Defender XDR), Defender alerts, ATT&CK mapping]
+    frameworks: [artex]
+    limits:
+      max_bytes: 8388608
+    notes: >-
+      Monitor only. A change to the visible text is audited so an analyst can update
+      the curated transcription. The page is never parsed into indicators.
+    research:
+      researched_at: 2026-12-22
+      verification: >-
+        Verified 2026-12-22 (HTTP 200, about 364 KB, published 2026-11-25). Facts
+        recorded with attribution: the default ARTEX user agents artex-enrich/* (title
+        enrichment requests) and norma/* (agent web-fetch tool), an ATT&CK technique
+        table and KQL hunting queries.
+      api: None (HTML article)
+      auth: None
+      licence: Microsoft Terms of Use (no open licence)
+      integrity_mechanism: TLS only. Changes are detected by a SHA-256 of the visible text.
+      last_upstream_update: 2026-11-25 (datePublished)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/]
+      open_items: [OI-6]
+
+  - id: microsoft-cyberstrikeai-blog
+    name: "Microsoft Security Blog: Beyond ARTEX: What CyberStrikeAI teaches defenders"
+    owner: Microsoft Threat Intelligence
+    adapter: web_page
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/
+    format: html
+    update_frequency: A static article (published 2026-12-21), possibly updated later
+    schedule: rules
+    api_available: false
+    auth_required: false
+    allowed_hosts: [www.microsoft.com]
+    license:
+      spdx: Microsoft Terms of Use
+      redistribution: unknown
+      terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
+      reviewed: false
+    tlp: clear
+    reliability: B
+    reliability_rationale: >-
+      Usually reliable. First-party Microsoft Threat Intelligence analysis. It
+      separates documented framework capability from activity seen in a linked
+      intrusion.
+    indicator_types: []
+    detection_rules: [ATT&CK mapping, Defender and Sentinel guidance]
+    frameworks: [cyberstrikeai]
+    limits:
+      max_bytes: 8388608
+    notes: >-
+      Monitor only. The article maps CyberStrikeAI capability and linked intrusion
+      activity to ATT&CK (for example T1190, T1505.003, T1098.004, T1053.003,
+      T1552.001) and publishes no machine-readable indicators.
+    research:
+      researched_at: 2026-12-22
+      verification: >-
+        Verified 2026-12-22 (HTTP 200, published 2026-12-21). The CyberStrikeAI source
+        repositories it references (AIPentest/CyberStrikeAI, Ed1s0nZ/CyberStrikeAI)
+        return 404, so no release monitor is possible (OI-7).
+      api: None (HTML article)
+      auth: None
+      licence: Microsoft Terms of Use
+      integrity_mechanism: TLS only; changes detected by visible-text SHA-256
+      last_upstream_update: 2026-12-21 (datePublished)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/]
+      open_items: [OI-6, OI-7]
+
+  - id: microsoft-aof-curated
+    name: Microsoft agentic offensive framework reporting (analyst transcription)
+    owner: Deployment analysts (transcribing Microsoft Threat Intelligence)
+    adapter: curated_file
+    mode: ingest
+    enabled: false   # enable after an analyst creates <curated dir>/microsoft-aof.yaml
+    scope: public
+    format: curated-yaml
+    update_frequency: Whenever an analyst updates the transcription (prompted by the monitor sources above)
+    schedule: indicators
+    api_available: false
+    auth_required: false
+    license:
+      spdx: Microsoft Terms of Use
+      redistribution: unknown
+      attribution: Source - Microsoft Threat Intelligence, Microsoft Security Blog.
+      terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
+      reviewed: false
+      notes: >-
+        Only facts (user-agent values, technique ids) are transcribed, always with
+        attribution. Record the licence review before publishing (OI-6).
+    tlp: clear
+    reliability: B
+    reliability_rationale: Inherits the Microsoft reporting rating. A transcription error is the main added risk, mitigated by analyst review.
+    default_confidence: 70
+    indicator_types: [user-agent, stix-pattern]
+    detection_rules: []
+    frameworks: [artex, cyberstrikeai]
+    options:
+      file: microsoft-aof.yaml
+    research:
+      researched_at: 2026-12-22
+      verification: >-
+        The schema and an example are in config/curated/. Candidate facts with
+        attribution: user agents artex-enrich/* and norma/* (Microsoft, 2026-11-25).
+      api: Local file in the curated directory (default var/curated/, git-ignored)
+      auth: None
+      licence: See the monitored articles
+      integrity_mechanism: Optional pinned SHA-256 (integrity.pinned_sha256); the file is local
+      last_upstream_update: n/a
+      last_successful_update: n/a (disabled)
+      evidence: [config/curated/README.md]
+      open_items: [OI-6]
+
+  # ------------------------------------------------------------------ reference data
+  - id: mitre-attack-enterprise
+    name: MITRE ATT&CK Enterprise (STIX 2.1)
+    owner: The MITRE Corporation
+    adapter: github_repo
+    mode: ingest
+    enabled: false   # licence review pending (OI-3)
+    scope: public
+    url: https://github.com/mitre-attack/attack-stix-data
+    format: stix2.1-bundle
+    update_frequency: About two releases a year, plus minor fixes (v20.0 and v20.1 on 2026-11-05)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com, raw.githubusercontent.com]
+    license:
+      spdx: MITRE ATT&CK Terms of Use
+      redistribution: unknown
+      attribution: "© The MITRE Corporation. This work is reproduced and distributed with the permission of The MITRE Corporation."
+      terms_url: https://attack.mitre.org/resources/legal-and-branding/terms-of-use/
+      reviewed: false
+      notes: The GitHub licence API reports NOASSERTION. Review the ATT&CK Terms of Use before enabling.
+    tlp: clear
+    reliability: A
+    reliability_rationale: Authoritative. MITRE is the owner and maintainer of ATT&CK.
+    indicator_types: []
+    detection_rules: []
+    limits:
+      max_bytes: 134217728   # the enterprise bundle is tens of MB
+    options:
+      repo: mitre-attack/attack-stix-data
+      ref: master
+      paths: [enterprise-attack/enterprise-attack.json]
+      complete_snapshot: true
+    notes: >-
+      Context only. Adds attack-pattern, intrusion-set, tool and relationship objects
+      that link indicators to techniques. It contains no indicators.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (GitHub API; latest release v20.1, 2026-11-05; index.json HTTP 200)
+      api: GitHub REST API (contents) plus raw.githubusercontent.com at a pinned commit
+      auth: None; optional GITHUB_TOKEN
+      licence: ATT&CK Terms of Use (GitHub reports NOASSERTION)
+      integrity_mechanism: Git blob SHA-1 checked against the contents API at the resolved commit
+      last_upstream_update: 2026-11-05 (v20.1)
+      last_successful_update: n/a (disabled)
+      evidence:
+        - https://github.com/mitre-attack/attack-stix-data
+        - https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/index.json
+      open_items: [OI-3]
+
+  - id: cisa-kev
+    name: CISA Known Exploited Vulnerabilities catalog
+    owner: Cybersecurity and Infrastructure Security Agency (CISA)
+    adapter: https_feed
+    mode: monitor
+    enabled: false   # context only (OI-4)
+    scope: public
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    format: json
+    update_frequency: As vulnerabilities are added, often several times a week (catalog 2026.12.18, 1,861 entries)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    allowed_hosts: [www.cisa.gov]
+    license:
+      spdx: null
+      redistribution: unknown
+      terms_url: https://www.cisa.gov/known-exploited-vulnerabilities-catalog
+      reviewed: false
+    tlp: clear
+    reliability: A
+    reliability_rationale: Authoritative. A US government catalogue of vulnerabilities with confirmed exploitation.
+    indicator_types: []
+    detection_rules: []
+    limits:
+      max_bytes: 33554432
+    notes: >-
+      Context only. Lists CVEs, not observables. Useful to prioritise the public-facing
+      exploitation (T1190) that agentic frameworks automate. Kept as a monitored
+      snapshot; never parsed into indicators.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (HTTP 200; ETag and Last-Modified present; catalogVersion 2026.12.18)
+      api: Static JSON (also CSV) over HTTPS
+      auth: None
+      licence: Not verified in this pass (OI-4)
+      integrity_mechanism: TLS only; ETag/Last-Modified for change detection
+      last_upstream_update: 2026-12-18 (dateReleased)
+      last_successful_update: n/a (disabled)
+      evidence: [https://www.cisa.gov/known-exploited-vulnerabilities-catalog]
+      open_items: [OI-4]
+
+  - id: circl-misp-osint
+    name: CIRCL OSINT MISP feed (manifest)
+    owner: CIRCL (Computer Incident Response Center Luxembourg)
+    adapter: https_feed
+    mode: monitor
+    enabled: false   # needs a MISP feed parser and a licence review (OI-5)
+    scope: public
+    url: https://www.circl.lu/doc/misp/feed-osint/manifest.json
+    format: json
+    update_frequency: Irregular; new events added (newest event timestamp 2026-12-03)
+    schedule: indicators
+    api_available: true
+    auth_required: false
+    allowed_hosts: [www.circl.lu]
+    license:
+      spdx: null
+      redistribution: unknown
+      terms_url: https://www.circl.lu/doc/misp/feed-osint/
+      reviewed: false
+    tlp: clear
+    reliability: B
+    reliability_rationale: Usually reliable. A national CERT that curates OSINT events. Event quality varies with the original report.
+    indicator_types: [ipv4-addr, domain-name, url, file hashes (per MISP attribute)]
+    detection_rules: []
+    limits:
+      max_bytes: 33554432
+    notes: >-
+      Disabled. The feed uses the MISP feed format (manifest plus one JSON file per
+      event), which HAIDR-TIX does not parse yet. When enabled, only the manifest is
+      monitored.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (HTTP 200; 1,681 events in the manifest; ETag present)
+      api: Static MISP feed over HTTPS
+      auth: None
+      licence: Not verified in this pass (OI-5)
+      integrity_mechanism: TLS only; ETag for change detection
+      last_upstream_update: 2026-12-03 (newest event timestamp)
+      last_successful_update: n/a (disabled)
+      evidence: [https://www.circl.lu/doc/misp/feed-osint/]
+      open_items: [OI-5]
+
+  - id: azure-sentinel-repo
+    name: Microsoft Sentinel content repository (monitor)
+    owner: Microsoft and community contributors
+    adapter: github_repo
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://github.com/Azure/Azure-Sentinel
+    format: git
+    update_frequency: Many commits a day (last push 2026-12-22)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com]
+    license:
+      spdx: MIT
+      redistribution: attribution_required
+      terms_url: https://github.com/Azure/Azure-Sentinel/blob/master/LICENSE
+      reviewed: false
+    tlp: clear
+    reliability: B
+    reliability_rationale: Usually reliable. Microsoft-maintained with reviewed community contributions. Rule quality varies by contributor.
+    indicator_types: []
+    detection_rules: [KQL analytics rules, hunting queries, workbooks, playbooks]
+    options:
+      repo: Azure/Azure-Sentinel
+      ref: master
+    notes: >-
+      Monitor only. Records the head commit so analysts can watch for new content on
+      agentic offensive frameworks. Too large to ingest whole; specific paths can be
+      added later with options.paths (OI-11).
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (GitHub API; MIT; default branch master; not archived)
+      api: GitHub REST API
+      auth: None; optional GITHUB_TOKEN
+      licence: MIT
+      integrity_mechanism: Git commit SHA
+      last_upstream_update: 2026-12-22 (push)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://github.com/Azure/Azure-Sentinel]
+      open_items: [OI-10, OI-11]
+
+  # ------------------------------------------------- framework release monitors
+  - id: framework-pentagi-releases
+    name: PentAGI releases (framework monitor)
+    owner: vxcontrol
+    adapter: github_release
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://github.com/vxcontrol/pentagi/releases
+    homepage: https://github.com/vxcontrol/pentagi
+    format: github-release-metadata
+    update_frequency: Every one to two months (v2.3.0 on 2026-12-08)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com]
+    license: {spdx: MIT, redistribution: attribution_required, reviewed: false}
+    tlp: clear
+    reliability: F
+    reliability_rationale: >-
+      Not a threat-intelligence source. It is authoritative for its own release
+      metadata only. Used to prompt a review of detections when the framework
+      changes.
+    indicator_types: []
+    detection_rules: []
+    frameworks: [pentagi]
+    options: {repo: vxcontrol/pentagi}
+    notes: Metadata only. No asset or code is downloaded.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (8 most recent releases, v1.0.0 2025-12-31 to v2.3.0 2026-12-08; no assets)
+      api: GitHub REST API (releases/latest)
+      auth: None; optional GITHUB_TOKEN
+      licence: MIT
+      integrity_mechanism: n/a (metadata)
+      last_upstream_update: 2026-12-08 (v2.3.0)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://github.com/vxcontrol/pentagi/releases]
+      open_items: [OI-10]
+
+  - id: framework-hexstrike-ai-releases
+    name: HexStrike AI releases (framework monitor)
+    owner: 0x4m4
+    adapter: github_release
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://github.com/0x4m4/hexstrike-ai/releases
+    homepage: https://github.com/0x4m4/hexstrike-ai
+    format: github-release-metadata
+    update_frequency: No releases or tags published; last push 2026-08-03
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com]
+    license: {spdx: MIT, redistribution: attribution_required, reviewed: false}
+    tlp: clear
+    reliability: F
+    reliability_rationale: Not a threat-intelligence source; metadata monitor only.
+    indicator_types: []
+    detection_rules: []
+    frameworks: [hexstrike]
+    options:
+      repo: 0x4m4/hexstrike-ai
+      allow_no_release: true   # reported as "no published release" instead of failing
+    notes: Metadata only. The first published release will appear as a change.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (releases/latest returns 404; no tags; MIT; not archived)
+      api: GitHub REST API
+      auth: None; optional GITHUB_TOKEN
+      licence: MIT
+      integrity_mechanism: n/a (metadata)
+      last_upstream_update: 2026-08-03 (last push)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://github.com/0x4m4/hexstrike-ai]
+      open_items: [OI-8, OI-10]
+
+  - id: framework-strix-releases
+    name: Strix releases (framework monitor)
+    owner: usestrix
+    adapter: github_release
+    mode: monitor
+    enabled: true
+    scope: public
+    url: https://github.com/usestrix/strix/releases
+    homepage: https://github.com/usestrix/strix
+    format: github-release-metadata
+    update_frequency: Every few weeks (v1.8.1 on 2026-12-11)
+    schedule: rules
+    api_available: true
+    auth_required: false
+    auth: {type: github_token, token_env: GITHUB_TOKEN}
+    allowed_hosts: [api.github.com]
+    license: {spdx: Apache-2.0, redistribution: attribution_required, reviewed: false}
+    tlp: clear
+    reliability: F
+    reliability_rationale: Not a threat-intelligence source; metadata monitor only.
+    indicator_types: []
+    detection_rules: []
+    frameworks: [strix]
+    options: {repo: usestrix/strix}
+    notes: Metadata only. No asset or code is downloaded.
+    research:
+      researched_at: 2026-12-22
+      verification: Verified 2026-12-22 (v1.5.3 2026-08-10 to v1.8.1 2026-12-11; 10 assets per release)
+      api: GitHub REST API
+      auth: None; optional GITHUB_TOKEN
+      licence: Apache-2.0
+      integrity_mechanism: n/a (metadata; assets carry GitHub digests)
+      last_upstream_update: 2026-12-11 (v1.8.1)
+      last_successful_update: see `haidr-tix status`
+      evidence: [https://github.com/usestrix/strix/releases]
+      open_items: [OI-10]
+
+  # ---------------------------------------------------------------------- leads
+  - id: social-media-leads
+    name: Community posts sharing detection signatures (leads only)
+    owner: Various (X.com, GitHub, blogs)
+    adapter: web_page
+    mode: lead
+    enabled: false
+    scope: public
+    format: html
+    update_frequency: Irregular
+    schedule: rules
+    api_available: false
+    auth_required: false
+    license: {redistribution: unknown, reviewed: false}
+    tlp: clear
+    reliability: F
+    reliability_rationale: >-
+      Reliability cannot be judged. Posts are unverified, may be wrong, may be
+      deliberately misleading, and may be copied from other sources without credit.
+    indicator_types: []
+    detection_rules: []
+    notes: >-
+      Never fetched or ingested automatically. Leads are listed in
+      docs/sources/SOURCE_RESEARCH.md with their verification status. A lead becomes
+      intelligence only when an analyst confirms it against a primary source and
+      records it in a curated file with that source as evidence (OI-9).
+    research:
+      researched_at: 2026-12-22
+      verification: See SOURCE_RESEARCH.md, "Community leads"
+      api: n/a
+      auth: n/a
+      licence: Unknown per post
+      integrity_mechanism: None
+      last_upstream_update: n/a
+      last_successful_update: n/a
+      evidence: [docs/sources/SOURCE_RESEARCH.md]
+      open_items: [OI-9]
+
+  # ------------------------------------------------------------- synthetic demo
+  - id: fixture-source
+    name: Synthetic agentic-attack STIX bundle (demo and tests)
+    owner: HAIDR-TIX project
+    adapter: local_fixture
+    mode: ingest
+    enabled: false   # demo: haidr-tix ingest --source fixture-source --include-disabled
+    scope: private:fixtures
+    format: stix2.1-bundle
+    update_frequency: Static
+    schedule: indicators
+    license: {spdx: Apache-2.0, redistribution: allowed}
+    tlp: green
+    reliability: C
+    reliability_rationale: Synthetic data (RFC 5737/3849 addresses, RFC 2606 names) for demos and tests.
+    indicator_types: [ipv4-addr, ipv6-addr, domain-name, url, file:sha256, file:md5, user-agent, stix-pattern]
+    options:
+      path: ../tests/fixtures/stix/agentic-attack-detections-synthetic.json
+    notes: >-
+      Private scope. It can never reach a public collection. Paths are relative to
+      this file.
+    research:
+      researched_at: 2026-12-22
+      verification: Synthetic; generated for the project
+      api: Local file
+      auth: None
+      licence: Apache-2.0 (part of this repository)
+      integrity_mechanism: Content SHA-256 recorded in quarantine
+      last_upstream_update: n/a
+      last_successful_update: n/a
+      evidence: [tests/fixtures/stix/agentic-attack-detections-synthetic.json]
+      open_items: []

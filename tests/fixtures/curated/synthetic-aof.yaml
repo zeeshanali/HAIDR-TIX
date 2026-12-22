@@ -1,0 +1,27 @@
+# Synthetic curated file (test fixture). RFC 5737/3849 addresses and RFC 2606 names only.
+version: 1
+title: Synthetic agentic offensive framework notes (test fixture)
+publisher: Example Research
+retrieved_at: 2026-12-01
+defaults:
+  frameworks: [artex]
+  confidence: 70
+  tlp: green
+  valid_days: 180
+  evidence:
+    - source_name: Example Research
+      url: https://research.example.com/aof-notes
+indicators:
+  - type: user-agent
+    value: "synthetic-enrich/*"
+    description: Default enrichment user agent of the synthetic framework.
+    attack_techniques: [T1595.002]
+  - type: ipv4
+    value: 192.0.2.200
+    confidence: 50
+    valid_until: 2027-01-31
+  - type: domain
+    value: relay.example.org
+    frameworks: [cyberstrikeai]
+  - type: mutex
+    value: Global\SyntheticMutex
