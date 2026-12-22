@@ -1,0 +1,56 @@
+# Production Caddyfile (public ACME certificate, admin access restricted by source IP).
+{
+	email {$ACME_EMAIL}
+	order rate_limit before basic_auth
+}
+
+{$HAIDR_TIX_SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 16MB
+	}
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+	rate_limit {
+		zone per_client {
+			key {remote_host}
+			events 120
+			window 1m
+		}
+	}
+
+	# `route` keeps the order below exactly as written. Without it Caddy sorts `handle`
+	# before `respond`, and the block and allow-list rules would never run.
+	@blocked path /management /management/* /metrics /metrics/*
+	# Dashboard, private REST API, API docs and Grafana only from the allow-list
+	# (space-separated CIDRs). Public: /taxii2/*, /api/v1/public/*, /healthz, /readyz.
+	@admin {
+		path /admin /admin/* /api/v1/* /grafana /grafana/* /docs /docs/* /redoc /openapi.json
+		not path /api/v1/public /api/v1/public/*
+		not remote_ip {$HAIDR_TIX_ADMIN_ALLOWLIST}
+	}
+	route {
+		respond @blocked 404
+		respond @admin 403
+
+		# TAXII 2.1 for authenticated readers (Sentinel and other consumers).
+		handle /taxii2/* {
+			reverse_proxy opentaxii:9000
+		}
+		handle /grafana/* {
+			reverse_proxy grafana:3000
+		}
+		handle {
+			reverse_proxy api:8000
+		}
+	}
+	log {
+		output stdout
+		format json
+	}
+}

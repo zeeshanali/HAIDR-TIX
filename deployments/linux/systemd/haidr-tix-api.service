@@ -1,0 +1,44 @@
+# HAIDR-TIX API and dashboard (native install without containers, Option B alternative).
+# Install: see deployments/linux/README.md. Listens on loopback; put Caddy/nginx in front.
+[Unit]
+Description=HAIDR-TIX API and administration dashboard
+Documentation=https://github.com/zeeshanali/HAIDR-TIX
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=haidr-tix
+Group=haidr-tix
+EnvironmentFile=/etc/haidr-tix/haidr-tix.env
+WorkingDirectory=/opt/haidr-tix/app
+ExecStart=/opt/haidr-tix/venv/bin/haidr-tix serve --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=5s
+
+# Hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/haidr-tix
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

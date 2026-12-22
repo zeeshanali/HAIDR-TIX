@@ -1,0 +1,296 @@
+# HAIDR-TIX local stack (deployment Option A: local development).
+#
+#   cp .env.example .env        # then set every value marked CHANGE-ME
+#   docker compose up -d --build
+#   open https://localhost:8443/admin   (Caddy internal CA; trust it or accept the warning)
+#
+# Only Caddy publishes a port, and it binds to 127.0.0.1 by default. PostgreSQL,
+# the API, the worker and OpenTAXII are reachable only on the internal "backend"
+# network. Optional profiles:
+#   --profile monitoring   Prometheus + Grafana + node-exporter (textfile metrics)
+#   --profile demo         one-shot synthetic fixture demonstration (never publishes publicly)
+#   --profile tools        "publisher": one-shot publication to the staging TAXII server
+#
+# Status: validated with `docker compose config`; see docs/DEPLOYMENT.md for the
+# smoke-test status of each service.
+
+name: haidr-tix
+
+x-app: &app
+  image: ${HAIDR_TIX_IMAGE:-haidr-tix:local}
+  build:
+    context: .
+    dockerfile: Dockerfile
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    HAIDR_TIX_ENVIRONMENT: ${HAIDR_TIX_ENVIRONMENT:-development}
+    HAIDR_TIX_DATABASE_URL: postgresql+psycopg://haidr_tix:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/haidr_tix
+    HAIDR_TIX_DATA_DIR: /var/lib/haidr-tix
+    HAIDR_TIX_SOURCES_FILE: /app/config/sources.yaml
+    HAIDR_TIX_LOG_JSON: "true"
+    HAIDR_TIX_LOG_LEVEL: ${HAIDR_TIX_LOG_LEVEL:-INFO}
+    HAIDR_TIX_METRICS_TEXTFILE: /var/lib/haidr-tix/metrics/haidr_tix.prom
+    # TAXII publication runs only in the "publisher" tool service below.
+  volumes:
+    - haidr-data:/var/lib/haidr-tix
+  networks:
+    - backend
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: haidr_tix
+      POSTGRES_USER: haidr_tix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U haidr_tix -d haidr_tix"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["db", "upgrade"]
+    environment:
+      <<: *app-env
+      HAIDR_TIX_HEALTHCHECK_URL: "none"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *app-env
+      HAIDR_TIX_API_KEYS_FILE: ${HAIDR_TIX_API_KEYS_FILE:-/var/lib/haidr-tix/api-keys.yaml}
+      HAIDR_TIX_SESSION_SECRET: ${HAIDR_TIX_SESSION_SECRET:-}
+    expose:
+      - "8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/haidr-tix-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  worker:
+    <<: *app
+    command: ["scheduler", "run"]
+    environment:
+      <<: *app-env
+      HAIDR_TIX_HEALTHCHECK_URL: "none"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  maintenance:
+    # Daily `haidr-tix rescore` (recency decay and policy/exclusion changes take effect
+    # only when it runs) and `haidr-tix audit verify` (hash-chain check). Exit code 75
+    # means another writer held the lock; the next run catches up.
+    <<: *app
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while :; do
+          haidr-tix rescore; rc=$$?
+          if [ $$rc -ne 0 ] && [ $$rc -ne 75 ]; then echo "maintenance: rescore failed (exit $$rc)" >&2; fi
+          haidr-tix audit verify || echo "maintenance: AUDIT CHAIN VERIFICATION FAILED" >&2
+          sleep 86400
+        done
+    environment:
+      <<: *app-env
+      HAIDR_TIX_HEALTHCHECK_URL: "none"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  opentaxii:
+    # Staging TAXII 2.1 server (misp-opentaxii), built from deployments/docker/opentaxii.
+    build:
+      context: deployments/docker/opentaxii
+    image: haidr-tix-opentaxii:local
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      OPENTAXII_AUTH_SECRET: ${OPENTAXII_AUTH_SECRET:?set OPENTAXII_AUTH_SECRET in .env}
+      TAXII_WRITER_USERNAME: ${TAXII_WRITER_USERNAME:-haidr-publisher}
+      TAXII_WRITER_PASSWORD: ${TAXII_WRITER_PASSWORD:?set TAXII_WRITER_PASSWORD in .env}
+      TAXII_READER_USERNAME: ${TAXII_READER_USERNAME:-taxii-reader}
+      TAXII_READER_PASSWORD: ${TAXII_READER_PASSWORD:?set TAXII_READER_PASSWORD in .env}
+    volumes:
+      - opentaxii-data:/data
+    networks:
+      - backend
+    expose:
+      - "9000"
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  caddy:
+    # Only public entry point: TLS (internal CA for localhost), security headers,
+    # per-client rate limiting (caddy-ratelimit module, see deployments/docker/caddy).
+    build:
+      context: deployments/docker/caddy
+    image: haidr-tix-caddy:local
+    environment:
+      HAIDR_TIX_SITE_ADDRESS: ${HAIDR_TIX_SITE_ADDRESS:-localhost}
+    ports:
+      - "${HAIDR_TIX_BIND_ADDRESS:-127.0.0.1}:${HAIDR_TIX_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./deployments/docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - backend
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # ------------------------------------------------------------ monitoring
+  prometheus:
+    profiles: ["monitoring"]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./deployments/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - backend
+    restart: unless-stopped
+
+  node-exporter:
+    # Only the textfile collector: exposes metrics written by batch jobs and the worker.
+    profiles: ["monitoring"]
+    image: prom/node-exporter:v1.13.1
+    command:
+      - --collector.disable-defaults
+      - --collector.textfile
+      - --collector.textfile.directory=/var/lib/haidr-tix/metrics
+    volumes:
+      - haidr-data:/var/lib/haidr-tix:ro
+    networks:
+      - backend
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["monitoring"]
+    image: grafana/grafana:12.4.17
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_SERVER_ROOT_URL: https://${HAIDR_TIX_SITE_ADDRESS:-localhost}:${HAIDR_TIX_HTTPS_PORT:-8443}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./deployments/docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deployments/docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - backend
+    restart: unless-stopped
+
+  # ------------------------------------------------------------- publisher
+  # One-shot publication to the local staging TAXII server:
+  #   docker compose run --rm publisher publish --collection staging --dry-run
+  # It shares OpenTAXII's network namespace, so the server is reachable as
+  # http://localhost:9000 (plain HTTP is accepted only for localhost, and only outside
+  # production). The production override switches it to HTTPS through Caddy.
+  publisher:
+    profiles: ["tools"]
+    image: ${HAIDR_TIX_IMAGE:-haidr-tix:local}
+    network_mode: "service:opentaxii"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-env
+      HAIDR_TIX_HEALTHCHECK_URL: "none"
+      HAIDR_TIX_TAXII_DISCOVERY_URL: ${HAIDR_TIX_PUBLISH_DISCOVERY_URL:-http://localhost:9000/taxii2/}
+      HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: ${HAIDR_TIX_PUBLISH_ALLOW_INSECURE_LOCALHOST:-true}
+      HAIDR_TIX_TAXII_USERNAME: ${TAXII_WRITER_USERNAME:-haidr-publisher}
+      HAIDR_TIX_TAXII_PASSWORD: ${TAXII_WRITER_PASSWORD:?set TAXII_WRITER_PASSWORD in .env}
+    volumes:
+      - haidr-data:/var/lib/haidr-tix
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    command: ["publish", "--help"]
+    depends_on:
+      opentaxii:
+        condition: service_started
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # ------------------------------------------------------------------ demo
+  demo:
+    # Synthetic fixtures only (RFC 5737/3849 addresses, RFC 2606 names).
+    # Writes to its own data volume and never publishes to a public collection.
+    profiles: ["demo"]
+    <<: *app
+    entrypoint: ["/bin/bash", "/demo/demo.sh", "--in-container"]
+    environment:
+      HAIDR_TIX_ENVIRONMENT: development
+      HAIDR_TIX_DATA_DIR: /var/lib/haidr-tix
+      HAIDR_TIX_TEST_MODE_ALLOW_RESERVED: "true"
+      HAIDR_TIX_LOG_JSON: "false"
+      HAIDR_TIX_HEALTHCHECK_URL: "none"
+    volumes:
+      - demo-data:/var/lib/haidr-tix
+      - ./scripts/demo.sh:/demo/demo.sh:ro
+      - ./tests/fixtures:/app/tests/fixtures:ro
+    depends_on: {}
+    restart: "no"
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  pg-data:
+  haidr-data:
+  opentaxii-data:
+  caddy-data:
+  caddy-config:
+  prometheus-data:
+  grafana-data:
+  demo-data:

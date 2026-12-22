@@ -1,0 +1,11 @@
+[Unit]
+Description=HAIDR-TIX timer: Expiration and revocation processing (every 4 hours)
+
+[Timer]
+OnCalendar=*-*-* 01/4:35:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=haidr-tix-job@expire.service
+
+[Install]
+WantedBy=timers.target

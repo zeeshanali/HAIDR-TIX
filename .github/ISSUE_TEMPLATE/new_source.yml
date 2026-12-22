@@ -1,0 +1,44 @@
+name: Propose an intelligence source
+description: Suggest a threat-intelligence or detection-rule source for the registry.
+labels: ["source-proposal", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Sources are added only after their **licence and handling terms are reviewed** (see SOURCE_GOVERNANCE.md).
+        Social-media posts are accepted only as *leads* that need verification.
+  - type: input
+    id: name
+    attributes:
+      label: Source name and owner
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: URL (feed, repository or API)
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Format
+      options: [STIX 2.1 bundle, TAXII 2.1, CSV, JSON, MISP feed, GitHub release, Detection rules (KQL/Sigma/Suricata/YARA/...), Web article, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: license
+    attributes:
+      label: Licence and redistribution evidence
+      description: Link to the licence/terms. State whether redistribution and commercial use are allowed and what attribution is required.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Update frequency, authentication, integrity (checksums/signatures), indicator types, frameworks covered
+  - type: textarea
+    id: reliability
+    attributes:
+      label: Why is it reliable?
+      description: Track record, original research vs. aggregation, known false-positive issues.

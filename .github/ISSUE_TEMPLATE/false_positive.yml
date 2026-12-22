@@ -1,0 +1,33 @@
+name: False positive / takedown request
+description: Report an indicator or rule that flags legitimate activity, or request removal of an entry.
+labels: ["false-positive", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you: false-positive reports protect everyone who consumes the feeds.
+        If the report involves **your own infrastructure details that should not be public**, use private reporting instead
+        (https://github.com/zeeshanali/HAIDR-TIX/security/advisories/new) and we will handle it confidentially.
+  - type: input
+    id: indicator
+    attributes:
+      label: Indicator value or STIX id / rule id
+    validations:
+      required: true
+  - type: input
+    id: collection
+    attributes:
+      label: Collection or file where you saw it
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Why is it a false positive?
+      description: e.g. shared CDN address, legitimate scanner, your own service. Include evidence of ownership where relevant.
+    validations:
+      required: true
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - label: The entry is causing blocking or alerts in production.

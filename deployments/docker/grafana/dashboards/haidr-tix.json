@@ -1,0 +1,445 @@
+{
+  "uid": "haidr-tix-overview",
+  "title": "HAIDR-TIX overview",
+  "tags": [
+    "haidr-tix",
+    "threat-intelligence"
+  ],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Source freshness (time since last successful fetch)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "Indicator sources run every 4 h by default; orange after 8 h, red after 24 h.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "time() - haidr_tix_source_last_success_timestamp_seconds",
+          "legendFormat": "{{source}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 28800
+              },
+              {
+                "color": "red",
+                "value": 86400
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Fetch outcomes per source",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (source, outcome) (increase(haidr_tix_source_fetch_total[$__rate_interval]))",
+          "legendFormat": "{{source}} {{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Consecutive fetch failures",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "Failures keep last-known-good intelligence; investigate sustained failures.",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "haidr_tix_source_consecutive_failures",
+          "legendFormat": "{{source}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Indicators by status",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (status) (haidr_tix_indicators)",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "title": "Active indicators by tier",
+      "type": "piechart",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (tier) (haidr_tix_indicators{status=\"active\"})",
+          "legendFormat": "{{tier}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Indicators by scope",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (scope) (haidr_tix_indicators)",
+          "legendFormat": "{{scope}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 7,
+      "title": "Assertions ingested by result",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (result) (increase(haidr_tix_assertions_ingested_total[$__rate_interval]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "title": "Publications by collection and outcome (24 h)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 22,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (collection, outcome) (increase(haidr_tix_publication_total[1d]))",
+          "legendFormat": "{{collection}} {{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "title": "Job duration p95",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, job) (rate(haidr_tix_job_duration_seconds_bucket[1h])))",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "title": "Job last run succeeded",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "haidr_tix_job_last_success",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "title": "Jobs skipped (single-writer lock held, 24 h)",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "haidr-tix-prometheus"
+      },
+      "description": "Occasional skips are expected when schedules overlap; frequent skips mean a job runs too long.",
+      "gridPos": {
+        "x": 18,
+        "y": 30,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "haidr-tix-prometheus"
+          },
+          "expr": "sum by (job) (increase(haidr_tix_lock_skips_total[1d]))",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 3
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ],
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "description": "HAIDR-TIX source health, registry, publication and job metrics (https://tix.haidr.net)."
+}

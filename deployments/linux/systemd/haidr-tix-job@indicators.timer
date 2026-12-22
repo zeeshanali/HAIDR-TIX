@@ -1,0 +1,11 @@
+[Unit]
+Description=HAIDR-TIX timer: Threat indicator sources (every 4 hours)
+
+[Timer]
+OnCalendar=*-*-* 00/4:05:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=haidr-tix-job@indicators.service
+
+[Install]
+WantedBy=timers.target

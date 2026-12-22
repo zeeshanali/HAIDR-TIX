@@ -1,0 +1,41 @@
+# Keep the build context small and free of secrets and runtime data.
+.git
+.github
+.venv
+.venv-*
+venv
+**/__pycache__
+**/*.py[cod]
+*.egg-info
+build
+dist
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+coverage.xml
+htmlcov
+
+# runtime data, keys and secrets
+var
+*.db
+*.sqlite
+*.sqlite3
+*.lock
+.env
+.env.*
+*.pem
+*.key
+secrets
+keys
+
+# not needed inside the image
+tests
+docs
+deployments
+scripts
+*.md
+!README.md
+.idea
+.vscode
+.DS_Store

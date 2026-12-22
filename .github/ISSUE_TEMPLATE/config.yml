@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability (private)
+    url: https://github.com/zeeshanali/HAIDR-TIX/security/advisories/new
+    about: Please do not open public issues for vulnerabilities. Use GitHub private vulnerability reporting.
+  - name: HAIDR-TIX website and documentation
+    url: https://tix.haidr.net
+    about: Guides, deployment options and project information.
+  - name: HAIDR ecosystem
+    url: https://haidr.net
+    about: Learn about the wider HAIDR (Harnessing AI for Defense & Red Teaming) ecosystem.

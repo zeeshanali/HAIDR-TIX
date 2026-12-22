@@ -1,0 +1,11 @@
+[Unit]
+Description=HAIDR-TIX timer: Re-score indicators (recency decay, policy and exclusion changes) (daily)
+
+[Timer]
+OnCalendar=*-*-* 02:50:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=haidr-tix-rescore.service
+
+[Install]
+WantedBy=timers.target

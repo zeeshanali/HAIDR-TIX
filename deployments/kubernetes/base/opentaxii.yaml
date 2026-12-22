@@ -1,0 +1,82 @@
+# Staging/production TAXII 2.1 server (OpenTAXII, image built from
+# deployments/docker/opentaxii). One replica: its SQLite state lives on a RWO volume;
+# switch to PostgreSQL (see that Dockerfile's documentation) before scaling out.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opentaxii
+  labels:
+    app.kubernetes.io/name: opentaxii
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opentaxii
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opentaxii
+        app.kubernetes.io/component: taxii
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: opentaxii
+          image: haidr-tix-opentaxii
+          ports:
+            - name: taxii
+              containerPort: 9000
+          envFrom:
+            - secretRef:
+                name: opentaxii-secrets
+          readinessProbe:
+            httpGet:
+              path: /management/health
+              port: taxii
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /management/health
+              port: taxii
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            # OpenTAXII may write caches outside /data; keep the root FS writable but unprivileged.
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: opentaxii-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opentaxii
+spec:
+  selector:
+    app.kubernetes.io/name: opentaxii
+  ports:
+    - name: taxii
+      port: 9000
+      targetPort: taxii

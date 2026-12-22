@@ -1,0 +1,73 @@
+# HAIDR-TIX reverse proxy: the only public entry point of the stack.
+#
+# - TLS: `tls internal` issues a certificate from Caddy's local CA (development).
+#   In production set HAIDR_TIX_SITE_ADDRESS to a real hostname and remove
+#   `tls internal` to obtain a public ACME certificate (see deployments/linux/).
+# - Per-client rate limiting (caddy-ratelimit), body size limits, security headers.
+# - OpenTAXII's management interface and the API's /metrics are NOT exposed.
+{
+	order rate_limit before basic_auth
+	servers {
+		timeouts {
+			read_body 30s
+			read_header 10s
+			write 120s
+			idle 2m
+		}
+	}
+}
+
+{$HAIDR_TIX_SITE_ADDRESS:localhost} {
+	tls internal
+
+	encode zstd gzip
+
+	request_body {
+		max_size 16MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "geolocation=(), microphone=(), camera=()"
+		-Server
+	}
+
+	rate_limit {
+		zone per_client {
+			key {remote_host}
+			events 300
+			window 1m
+		}
+	}
+
+	# `route` keeps the order below exactly as written. Without it Caddy sorts `handle`
+	# before `respond`, and the block rule would never run.
+	@blocked path /management /management/* /metrics /metrics/*
+	route {
+		# Never expose administration interfaces of the TAXII server or raw metrics.
+		respond @blocked 404
+
+		# TAXII 2.1 (OpenTAXII): discovery, API roots, collections, objects, manifests, status.
+		handle /taxii2/* {
+			reverse_proxy opentaxii:9000
+		}
+
+		# Grafana (only when the "monitoring" profile is running).
+		handle /grafana/* {
+			reverse_proxy grafana:3000
+		}
+
+		# HAIDR-TIX API and administration dashboard.
+		handle {
+			reverse_proxy api:8000
+		}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in HAIDR-TIX does not work as documented.
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Do not paste secrets, API keys, customer data or restricted (TLP:AMBER/RED) intelligence.**
+        Security vulnerabilities go through private reporting (see the issue chooser).
+  - type: input
+    id: version
+    attributes:
+      label: HAIDR-TIX version
+      description: Output of `haidr-tix --version` (or the image tag / commit).
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment
+      options: [Library (pip), CLI / venv, Docker Compose, Kubernetes, Azure, AWS, Google Cloud, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Ingestion / sources, Registry / governance, STIX export, TAXII publication, Sentinel / detections, Platform adapters, API / dashboard, Deployment, Documentation, Other]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands, configuration (redacted) and synthetic data if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines (redacted)
+      render: json

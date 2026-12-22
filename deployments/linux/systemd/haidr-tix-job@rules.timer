@@ -1,0 +1,11 @@
+[Unit]
+Description=HAIDR-TIX timer: Detection-rule releases (daily)
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=haidr-tix-job@rules.service
+
+[Install]
+WantedBy=timers.target

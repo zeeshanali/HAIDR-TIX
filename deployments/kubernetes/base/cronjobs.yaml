@@ -1,0 +1,373 @@
+# Threat indicator sources (every 4 hours).
+# concurrencyPolicy: Forbid prevents overlap within this CronJob; across CronJobs the
+# application's single-writer lock (PostgreSQL advisory lock) is the real guard: a job
+# that cannot take it exits 75 ("skipped"), which the wrapper reports as success.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: haidr-tix-indicators
+spec:
+  schedule: "5 */4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: haidr-tix-job
+            app.kubernetes.io/component: job
+            haidr-tix/job: indicators
+        spec:
+          restartPolicy: Never
+          serviceAccountName: haidr-tix
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: haidr-tix
+              # Exit code 75 = skipped (single-writer lock held): report success, do not retry.
+              command: ["/bin/sh", "-c"]
+              args: ["haidr-tix scheduler run-once --job indicators; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"]
+              env:
+                - name: HAIDR_TIX_HEALTHCHECK_URL
+                  value: "none"
+              envFrom:
+                - configMapRef:
+                    name: haidr-tix-config
+                - secretRef:
+                    name: haidr-tix-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/haidr-tix
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: haidr-tix-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 128Mi
+---
+# Detection-rule releases (daily).
+# concurrencyPolicy: Forbid prevents overlap within this CronJob; across CronJobs the
+# application's single-writer lock (PostgreSQL advisory lock) is the real guard: a job
+# that cannot take it exits 75 ("skipped"), which the wrapper reports as success.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: haidr-tix-rules
+spec:
+  schedule: "20 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: haidr-tix-job
+            app.kubernetes.io/component: job
+            haidr-tix/job: rules
+        spec:
+          restartPolicy: Never
+          serviceAccountName: haidr-tix
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: haidr-tix
+              # Exit code 75 = skipped (single-writer lock held): report success, do not retry.
+              command: ["/bin/sh", "-c"]
+              args: ["haidr-tix scheduler run-once --job rules; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"]
+              env:
+                - name: HAIDR_TIX_HEALTHCHECK_URL
+                  value: "none"
+              envFrom:
+                - configMapRef:
+                    name: haidr-tix-config
+                - secretRef:
+                    name: haidr-tix-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/haidr-tix
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: haidr-tix-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 128Mi
+---
+# Expiration and revocation processing (every 4 hours).
+# concurrencyPolicy: Forbid prevents overlap within this CronJob; across CronJobs the
+# application's single-writer lock (PostgreSQL advisory lock) is the real guard: a job
+# that cannot take it exits 75 ("skipped"), which the wrapper reports as success.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: haidr-tix-expire
+spec:
+  schedule: "35 1-23/4 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: haidr-tix-job
+            app.kubernetes.io/component: job
+            haidr-tix/job: expire
+        spec:
+          restartPolicy: Never
+          serviceAccountName: haidr-tix
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: haidr-tix
+              # Exit code 75 = skipped (single-writer lock held): report success, do not retry.
+              command: ["/bin/sh", "-c"]
+              args: ["haidr-tix scheduler run-once --job expire; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"]
+              env:
+                - name: HAIDR_TIX_HEALTHCHECK_URL
+                  value: "none"
+              envFrom:
+                - configMapRef:
+                    name: haidr-tix-config
+                - secretRef:
+                    name: haidr-tix-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/haidr-tix
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: haidr-tix-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 128Mi
+---
+# Daily re-score: recency decay and policy/exclusion changes take effect only when this runs.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: haidr-tix-rescore
+spec:
+  schedule: "50 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: haidr-tix-job
+            app.kubernetes.io/component: job
+            haidr-tix/job: rescore
+        spec:
+          restartPolicy: Never
+          serviceAccountName: haidr-tix
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: haidr-tix
+              # Exit code 75 = skipped (single-writer lock held): report success, do not retry.
+              command: ["/bin/sh", "-c"]
+              args: ["haidr-tix rescore; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"]
+              env:
+                - name: HAIDR_TIX_HEALTHCHECK_URL
+                  value: "none"
+              envFrom:
+                - configMapRef:
+                    name: haidr-tix-config
+                - secretRef:
+                    name: haidr-tix-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/haidr-tix
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: haidr-tix-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 128Mi
+---
+# Daily verification of the hash-chained audit log (read-only; fails loudly on tampering).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: haidr-tix-audit-verify
+spec:
+  schedule: "50 5 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: haidr-tix-job
+            app.kubernetes.io/component: job
+            haidr-tix/job: audit-verify
+        spec:
+          restartPolicy: Never
+          serviceAccountName: haidr-tix
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: job
+              image: haidr-tix
+              # Exit code 75 = skipped (single-writer lock held): report success, do not retry.
+              command: ["/bin/sh", "-c"]
+              args: ["haidr-tix audit verify; rc=$?; if [ $rc -eq 75 ]; then exit 0; fi; exit $rc"]
+              env:
+                - name: HAIDR_TIX_HEALTHCHECK_URL
+                  value: "none"
+              envFrom:
+                - configMapRef:
+                    name: haidr-tix-config
+                - secretRef:
+                    name: haidr-tix-secrets
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/haidr-tix
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: haidr-tix-data
+            - name: tmp
+              emptyDir:
+                sizeLimit: 128Mi

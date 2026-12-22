@@ -1,0 +1,94 @@
+# Signed release pipeline. Runs ONLY for version tags and ONLY after a maintainer
+# approves the protected "release" environment (configure required reviewers in the
+# repository settings). It produces a DRAFT GitHub release; publishing the draft is a
+# separate, manual maintainer decision.
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build, checksum, SBOM, sign
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write       # create the draft release
+      id-token: write       # Sigstore keyless signing / provenance
+      attestations: write
+      packages: write       # push the image to GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: check tag matches package version
+        run: |
+          pkg="$(python -c 'import re,pathlib;print(re.search(r"__version__ = \"([^\"]+)\"", pathlib.Path("src/haidr_tix/__init__.py").read_text()).group(1))')"
+          test "v${pkg}" = "${GITHUB_REF_NAME}" || { echo "tag ${GITHUB_REF_NAME} != package v${pkg}"; exit 1; }
+
+      - name: build sdist and wheel (reproducible)
+        run: |
+          python -m pip install "build>=1.2,<2" "cyclonedx-bom>=5"
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          python -m build --outdir dist
+          python -m pip install dist/*.whl
+          cyclonedx-py environment --output-format JSON --output-file dist/haidr-tix-${GITHUB_REF_NAME}.python.cdx.json
+
+      - name: SHA256SUMS
+        run: (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: sign release files (keyless, Sigstore)
+        run: |
+          cd dist
+          for f in *; do
+            cosign sign-blob --yes --bundle "${f}.sigstore.json" "$f"
+          done
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*.whl, dist/*.tar.gz"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/haidr-tix
+          tags: type=semver,pattern={{version}}
+      - id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ github.ref_name }}
+            VCS_REF=${{ github.sha }}
+          sbom: true
+          provenance: mode=max
+      - name: sign image (keyless)
+        run: cosign sign --yes "ghcr.io/${{ github.repository_owner }}/haidr-tix@${{ steps.image.outputs.digest }}"
+
+      - name: create DRAFT release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          notes="docs/RELEASE_NOTES_${GITHUB_REF_NAME}.md"
+          test -f "$notes" || notes=CHANGELOG.md
+          gh release create "${GITHUB_REF_NAME}" dist/* --draft --verify-tag \
+            --title "HAIDR-TIX ${GITHUB_REF_NAME}" --notes-file "$notes"

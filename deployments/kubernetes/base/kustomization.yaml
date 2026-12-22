@@ -1,0 +1,29 @@
+# HAIDR-TIX on Kubernetes (deployment Option F), kustomize base.
+# Status: YAML-validated in unit tests; not integration-tested on a cluster.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: haidr-tix
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: haidr-tix
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - migrate-job.yaml
+  - api.yaml
+  - cronjobs.yaml
+  - opentaxii.yaml
+  - networkpolicies.yaml
+  - pdb.yaml
+images:
+  - name: haidr-tix
+    newName: ghcr.io/zeeshanali/haidr-tix
+    newTag: "0.1.0"
+  - name: haidr-tix-opentaxii
+    newName: ghcr.io/zeeshanali/haidr-tix-opentaxii
+    newTag: "0.1.0"
+# Secrets are NOT part of the base. Create "haidr-tix-secrets" and "opentaxii-secrets"
+# out of band (see secret.example.yaml), or with External Secrets / Sealed Secrets.

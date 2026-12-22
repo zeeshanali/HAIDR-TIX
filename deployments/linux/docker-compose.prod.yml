@@ -1,0 +1,44 @@
+# Production override for a single Linux server (Option B, e.g. Hetzner).
+#
+#   docker compose -f docker-compose.yml -f deployments/linux/docker-compose.prod.yml up -d
+#
+# Differences from the development stack:
+# - environment=production (test-only switches are refused by the application)
+# - Caddy listens on 80/443 on all interfaces with a public ACME certificate for
+#   HAIDR_TIX_SITE_ADDRESS (set a real DNS name in .env), using Caddyfile.prod
+# - images are referenced by version tag (set HAIDR_TIX_IMAGE)
+# - the demo profile must not be used
+# Status: not integration-tested on a public host (validated with `docker compose config`).
+
+services:
+  migrate:
+    environment:
+      HAIDR_TIX_ENVIRONMENT: production
+  api:
+    environment:
+      HAIDR_TIX_ENVIRONMENT: production
+  worker:
+    environment:
+      HAIDR_TIX_ENVIRONMENT: production
+  maintenance:
+    environment:
+      HAIDR_TIX_ENVIRONMENT: production
+  publisher:
+    # In production the publisher reaches OpenTAXII over HTTPS through Caddy (public
+    # certificate); plain HTTP is refused by the application.
+    environment:
+      HAIDR_TIX_ENVIRONMENT: production
+      HAIDR_TIX_TAXII_DISCOVERY_URL: https://${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}/taxii2/
+      HAIDR_TIX_TAXII_ALLOW_INSECURE_LOCALHOST: "false"
+  caddy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes: !override
+      - ./deployments/linux/Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      HAIDR_TIX_SITE_ADDRESS: ${HAIDR_TIX_SITE_ADDRESS:?set a public DNS name}
+      HAIDR_TIX_ADMIN_ALLOWLIST: ${HAIDR_TIX_ADMIN_ALLOWLIST:?set admin source CIDRs (space separated)}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL}

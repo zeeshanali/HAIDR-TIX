@@ -1,0 +1,57 @@
+# Run on every upgrade before rolling out the API (e.g. as an Argo CD/Flux pre-sync hook).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: haidr-tix-migrate
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: haidr-tix-migrate
+        app.kubernetes.io/component: job
+    spec:
+      restartPolicy: Never
+      serviceAccountName: haidr-tix
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: haidr-tix
+          args: ["db", "upgrade"]
+          envFrom:
+            - configMapRef:
+                name: haidr-tix-config
+            - secretRef:
+                name: haidr-tix-secrets
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/haidr-tix
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: haidr-tix-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi

@@ -1,0 +1,83 @@
+# gitleaks configuration for HAIDR-TIX.
+#
+# This repository is public and widely forked. It must contain placeholders only:
+# no keys, tokens, passwords, personal data, e-mail addresses (other than GitHub
+# noreply addresses), or cloud account, subscription, tenant, project or resource IDs.
+# The default gitleaks rules are extended with rules for cloud identifiers and e-mail
+# addresses. Synthetic fixtures use RFC 5737/3849 addresses and RFC 2606 names.
+
+title = "HAIDR-TIX gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "oci-ocid"
+description = "Oracle Cloud resource identifier (OCID)"
+regex = '''\bocid1\.[a-z0-9]+\.oc[0-9]+\.[a-z0-9-]*\.[a-z0-9]{20,}\b'''
+keywords = ["ocid1."]
+
+[[rules]]
+id = "azure-subscription-or-tenant-id"
+description = "Azure subscription or tenant GUID in a resource path or setting"
+regex = '''(?i)(?:/subscriptions/|subscription[_-]?id["'\s:=]+|tenant[_-]?id["'\s:=]+)([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})'''
+secretGroup = 1
+keywords = ["subscriptions", "subscription", "tenant"]
+
+[[rules]]
+id = "aws-account-id-in-arn"
+description = "AWS account ID inside an ARN"
+regex = '''\barn:aws[a-z-]*:[a-z0-9-]+:[a-z0-9-]*:([0-9]{12}):'''
+secretGroup = 1
+keywords = ["arn:aws"]
+
+[[rules]]
+id = "aws-account-ecr-registry"
+description = "AWS account ID in an ECR registry host"
+regex = '''\b([0-9]{12})\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com'''
+secretGroup = 1
+keywords = ["dkr.ecr"]
+
+[[rules]]
+id = "gcp-service-account-email"
+description = "Google Cloud service account (reveals a project ID)"
+regex = '''\b[a-z][a-z0-9-]{4,28}[a-z0-9]@([a-z][a-z0-9-]{4,28}[a-z0-9])\.iam\.gserviceaccount\.com\b'''
+keywords = ["iam.gserviceaccount.com"]
+
+[[rules]]
+id = "email-address"
+description = "E-mail address (only GitHub noreply and RFC 2606 example domains are allowed)"
+regex = '''\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b'''
+keywords = ["@"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''@users\.noreply\.github\.com$''',
+  '''@(?:[a-z0-9-]+\.)*example\.(?:com|org|net)$''',
+  '''@(?:[a-z0-9-]+\.)*(?:test|invalid|localhost|example)$''',
+  '''^git@github\.com$''',
+  '''^noreply@github\.com$''',
+  # systemd template units such as haidr-tix-job@indicators.timer
+  '''@[a-z0-9_-]+\.(?:service|timer|socket|path|target|mount)$''',
+]
+
+[allowlist]
+description = "Generated, vendored and local-only paths"
+paths = [
+  '''(^|/)\.venv[^/]*/''',
+  '''(^|/)venv/''',
+  '''(^|/)var/''',
+  '''(^|/)(\.mypy_cache|\.ruff_cache|\.pytest_cache|__pycache__|htmlcov|dist|build)/''',
+  '''(^|/)[^/]+\.egg-info/''',
+]
+# Placeholders such as <SUBSCRIPTION_ID>, CHANGE-ME and ${VAR} are never secrets.
+regexes = [
+  '''CHANGE-ME''',
+  '''<[A-Z0-9_]+>''',
+  # identifiers and enum values that look like credentials to generic rules
+  '''^"?PLAIN_TEXT"?$''',
+  '''^Ed25519PrivateKey$''',
+  '''^[a-z_]+=resp\.[a-z_]+$''',
+  # name-based UUIDv5 values (deterministic STIX and TAXII identifiers, public by design)
+  '''^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$''',
+]

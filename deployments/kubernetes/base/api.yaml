@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: haidr-tix-api
+  labels:
+    app.kubernetes.io/name: haidr-tix-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: haidr-tix-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: haidr-tix-api
+        app.kubernetes.io/component: api
+    spec:
+      serviceAccountName: haidr-tix
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: haidr-tix
+          args: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: haidr-tix-config
+            - secretRef:
+                name: haidr-tix-secrets
+          env:
+            # API key digests (SHA-256 only), from the haidr-tix-api-keys secret:
+            #   haidr-tix api-keys create --name admin --role admin --file api-keys.yaml
+            #   kubectl -n haidr-tix create secret generic haidr-tix-api-keys --from-file=api-keys.yaml
+            - name: HAIDR_TIX_API_KEYS_FILE
+              value: /etc/haidr-tix/api-keys.yaml
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 192Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/haidr-tix
+            - name: tmp
+              mountPath: /tmp
+            - name: api-keys
+              mountPath: /etc/haidr-tix
+              readOnly: true
+      volumes:
+        - name: api-keys
+          secret:
+            secretName: haidr-tix-api-keys
+            optional: true
+            defaultMode: 0440
+        - name: data
+          persistentVolumeClaim:
+            claimName: haidr-tix-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: haidr-tix-api
+spec:
+  selector:
+    app.kubernetes.io/name: haidr-tix-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

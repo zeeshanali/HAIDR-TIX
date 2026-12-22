@@ -1,0 +1,21 @@
+# Shared data (quarantined artifacts, exports). Jobs and the API may run on different
+# nodes, so use a ReadWriteMany storage class (NFS, Azure Files, EFS, Filestore...).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: haidr-tix-data
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: opentaxii-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi
