@@ -16,14 +16,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Major image upgrades (PostgreSQL data format, Python runtime, Grafana) are
+      # deliberate, documented migrations, not automatic bumps.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /deployments/docker/caddy
     schedule:
       interval: monthly
+    ignore:
+      # Major image upgrades (PostgreSQL data format, Python runtime, Grafana) are
+      # deliberate, documented migrations, not automatic bumps.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /deployments/docker/opentaxii
     schedule:
       interval: monthly
+    ignore:
+      # Major image upgrades (PostgreSQL data format, Python runtime, Grafana) are
+      # deliberate, documented migrations, not automatic bumps.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pip
     directory: /deployments/docker/opentaxii
     schedule:
@@ -33,6 +48,11 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Major image upgrades (PostgreSQL data format, Python runtime, Grafana) are
+      # deliberate, documented migrations, not automatic bumps.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /website
     schedule:
