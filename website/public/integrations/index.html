@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrations — HAIDR-TIX</title>
+<meta name="description" content="Use HAIDR-TIX intelligence with Microsoft Sentinel, Defender XDR, Azure Firewall, Azure WAF, Google Cloud Armor, AWS WAF, Wazuh, Splunk, Elastic, MISP, OpenCTI, Suricata and any STIX/TAXII platform.">
+<link rel="canonical" href="https://tix.haidr.net/integrations/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Integrations — HAIDR-TIX">
+<meta property="og:description" content="Use HAIDR-TIX intelligence with Microsoft Sentinel, Defender XDR, Azure Firewall, Azure WAF, Google Cloud Armor, AWS WAF, Wazuh, Splunk, Elastic, MISP, OpenCTI, Suricata and any STIX/TAXII platform.">
+<meta property="og:url" content="https://tix.haidr.net/integrations/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/" aria-current="page">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/" aria-current="page">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Cloud-independent</p>
+<h1>One governed source, many consumers</h1>
+<p class="lead">Platforms that speak TAXII 2.1 consume HAIDR-TIX directly. For everything else, HAIDR-TIX generates reviewable packages with diffs, expiry and rollback plans. Nothing is pushed into a live blocking policy automatically.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="table-wrap"><table>
+<thead><tr><th>Platform</th><th>How it consumes HAIDR-TIX</th><th>What it gets</th><th>v0.1.0 status</th></tr></thead>
+<tbody>
+<tr><td><strong>Microsoft Sentinel</strong></td><td>Native Threat Intelligence - TAXII connector</td><td>STIX indicators, KQL analytics via Sentinel Repositories</td><td><span class="status dev">primary · in development</span></td></tr>
+<tr><td>Microsoft Defender XDR</td><td>Custom indicator import file (Audit action by default)</td><td>IPs, domains, URLs, file hashes with expiry</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Azure Firewall</td><td>IP Group and application-rule proposals, policy assessment</td><td>IPs and domains; threat-intelligence and IDPS mode report</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Azure WAF</td><td>Custom-rule candidates for Application Gateway and Front Door</td><td>IP and user-agent prefix rules, existing managed rules preserved</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Google Cloud Armor</td><td>Address-group candidates and preview-mode rule proposals</td><td>Separate IPv4 and IPv6 groups</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>AWS WAF</td><td>WAFv2 IP set candidates and Count-mode rules</td><td>Separate IPv4 and IPv6 sets, Regional or CloudFront scope, LockToken-safe updates</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Wazuh</td><td>CDB lists and custom rules</td><td>IP, domain and hash matching validated against synthetic logs</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Splunk</td><td>Lookup files and saved-search templates</td><td>Indicator lookups</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Elastic Security</td><td>ECS <code>threat.indicator</code> documents</td><td>Indicator match rules</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>MISP</td><td>TAXII / STIX import or MISP feed format</td><td>Indicators with attribution</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>OpenCTI</td><td>TAXII 2.1 feed or STIX bundle import</td><td>Indicators, frameworks and relationships</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>Suricata</td><td>Rules and datasets</td><td>IP, domain and user-agent matching</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>Anything else</td><td>TAXII 2.1, STIX 2.1, REST API, CSV, JSON, plain IP and domain lists</td><td>Portable, standard formats</td><td><span class="status dev">in development</span></td></tr>
+</tbody></table></div>
+<p class="note">Statuses will be updated as each adapter passes its tests. The repository's <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/COMPATIBILITY.md">COMPATIBILITY.md</a> records whether each integration is unit-tested, mock-tested, integration-tested or untested, and the platform limits it respects.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<p class="eyebrow">Safety rules for every adapter</p>
+<h2>Proposals, not pushes</h2>
+<ul class="checklist">
+<li>Write access to any platform is disabled by default</li>
+<li>Only approved, high-confidence, unexpired indicators are proposed for enforcement</li>
+<li>Protected, private, shared-CDN and generic user-agent values are always excluded</li>
+<li>Every package includes a diff, an expiry date and a rollback plan</li>
+<li>Count, Log and preview modes come first; blocking is a separate, reviewed step</li>
+</ul>
+</div>
+<div>
+<p class="eyebrow">Know the limits</p>
+<h2>What each platform can and cannot do</h2>
+<ul class="crosslist">
+<li>Azure Firewall cannot match HTTP user agents</li>
+<li>Azure Firewall Premium IDPS does not accept arbitrary third-party Suricata signatures</li>
+<li>Rule formats cannot be translated losslessly between platforms</li>
+<li>Most firewalls and WAFs cannot consume TAXII directly</li>
+</ul>
+</div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

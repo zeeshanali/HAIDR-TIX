@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HAIDR-TIX — HAIDR Threat Intelligence Exchange</title>
+<meta name="description" content="HAIDR-TIX is an open-source, defensive threat intelligence exchange for AI-assisted offensive frameworks such as ARTEX and CyberStrikeAI, delivered as STIX 2.1 / TAXII 2.1 feeds, detection-as-code and reviewable platform packages.">
+<link rel="canonical" href="https://tix.haidr.net/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="HAIDR-TIX — HAIDR Threat Intelligence Exchange">
+<meta property="og:description" content="HAIDR-TIX is an open-source, defensive threat intelligence exchange for AI-assisted offensive frameworks such as ARTEX and CyberStrikeAI, delivered as STIX 2.1 / TAXII 2.1 feeds, detection-as-code and reviewable platform packages.">
+<meta property="og:url" content="https://tix.haidr.net/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/" aria-current="page">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/" aria-current="page">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="hero-wrap">
+<div class="hero wrap">
+<div>
+<p class="eyebrow">Open source · Defensive · Microsoft Sentinel first</p>
+<h1>Threat intelligence for the age of <em>agentic</em> <em class="g">attackers</em></h1>
+<p class="lead">HAIDR-TIX collects, validates and governs intelligence about AI-assisted offensive frameworks, then delivers it where defenders work: as STIX&nbsp;2.1 over TAXII&nbsp;2.1, as version-controlled detection rules, and as reviewable packages for firewalls, WAFs and SIEMs.</p>
+<div class="actions">
+<a class="button" href="/get-started/">Get started <span aria-hidden="true">→</span></a>
+<a class="button secondary" href="https://github.com/zeeshanali/HAIDR-TIX">View on GitHub</a>
+</div>
+<p class="note">Pre-release (v0.1.0 in development). Apache-2.0. Runs on any cloud or on-premises.</p>
+</div>
+<figure class="pipeline" aria-labelledby="pipeline-caption">
+<div class="pipeline-top"><span id="pipeline-caption">INTELLIGENCE PIPELINE</span><span class="tag">GOVERNED</span></div>
+<div class="stage">Approved sources <small>GITHUB · TAXII · STIX · CSV</small></div>
+<div class="arrow" aria-hidden="true">▼</div>
+<div class="stage">Quarantine &amp; validation <small>UNTRUSTED INPUT</small></div>
+<div class="arrow" aria-hidden="true">▼</div>
+<div class="stage">Provenance, licence &amp; confidence <small>EVIDENCE-BASED</small></div>
+<div class="arrow" aria-hidden="true">▼</div>
+<div class="stage gate">Analyst review &amp; publication policy <small>HUMAN GATE</small></div>
+<div class="arrow" aria-hidden="true">▼</div>
+<div class="outputs"><span>STIX / TAXII</span><span>Detection rules</span><span>Platform packages</span></div>
+</figure>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">The problem</p>
+<h2>Agentic offensive frameworks move at machine speed. Most intelligence about them does not.</h2>
+<p>Open-source and commercial frameworks such as ARTEX and CyberStrikeAI chain reconnaissance, exploitation and credential abuse with large language models. Public research shows they are abused in real intrusions, and that their network indicators change quickly. Defenders get scattered posts, one-off IOC lists and queries they cannot keep current.</p>
+</div>
+<div class="grid c3">
+<div class="card accent-blue"><h3>Scattered signals</h3><p>Indicators, user agents and hunting queries are spread across vendor blogs, GitHub repositories and social media, with no consistent format, licence or expiry.</p></div>
+<div class="card accent-green"><h3>Behaviour beats static IOCs</h3><p>Operators rotate IPs and user agents. Durable detection needs behavioural analytics alongside curated, expiring indicators, never one without the other.</p></div>
+<div class="card accent-purple"><h3>Presence is not proof</h3><p>Security teams run these tools too. Seeing a framework is not proof of an attack, so every claim in HAIDR-TIX carries its source, its evidence and a confidence rationale.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Three independent channels</p>
+<h2>Indicators, detections and enforcement are kept apart on purpose.</h2>
+<p>Threat indicators are not detection rules, and not every firewall can consume TAXII. HAIDR-TIX keeps three separate distribution channels so each can be reviewed, versioned and trusted on its own.</p>
+</div>
+<div class="grid c3">
+<div class="card accent-blue"><p class="num">01 · INTELLIGENCE</p><h3>STIX 2.1 over TAXII 2.1</h3><p>Curated collections served from a standard TAXII 2.1 server (OpenTAXII by default, replaceable). Stable identifiers, explicit validity, revocations and full provenance. Consumed natively by Microsoft Sentinel, OpenCTI, MISP and others.</p></div>
+<div class="card accent-green"><p class="num">02 · DETECTION-AS-CODE</p><h3>Version-controlled rules</h3><p>KQL analytics for Sentinel and Defender XDR, plus Sigma, Suricata, Zeek, YARA, Azure WAF and Wazuh rules, with metadata, ATT&amp;CK mapping, telemetry requirements, false-positive notes and test status.</p></div>
+<div class="card accent-purple"><p class="num">03 · PLATFORM PACKAGES</p><h3>Reviewable, never auto-applied</h3><p>Proposed changes for Azure Firewall, Azure WAF, Google Cloud Armor, AWS WAF, Wazuh, Splunk, Elastic and more, with diffs, expiry and rollback plans. A human decides what is enforced.</p></div>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<p class="eyebrow">Frameworks in scope</p>
+<h2>Built around the frameworks defenders are asking about.</h2>
+<p>HAIDR-TIX tracks intelligence about AI-assisted offensive frameworks from approved sources, including community detection projects and published vendor research. New frameworks are added as reliable evidence appears.</p>
+<ul class="chips" aria-label="Frameworks">
+<li>ARTEX</li><li>CyberStrikeAI</li><li>Cairn</li><li>PentAGI</li><li>HexStrike</li><li>Strix</li><li>future agentic frameworks</li>
+</ul>
+</div>
+<div class="card">
+<h3>Grounded in public research</h3>
+<p>Detection content is informed by published research, for example Microsoft Threat Intelligence's analysis of <a href="https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/">ARTEX</a> and of <a href="https://www.microsoft.com/en-us/security/blog/2026/12/21/beyond-artex-what-cyberstrikeai-teaches-defenders-about-agentic-offensive-frameworks/">CyberStrikeAI</a>, and the MIT-licensed <a href="https://github.com/ThreatDefence/agentic-attack-detections">agentic-attack-detections</a> community project.</p>
+<p class="note">Third-party intelligence is redistributed only after its licence and handling rules have been reviewed, and always with attribution.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Engineered to be trusted</p>
+<h2>Every indicator is traceable: who said it, why we believe it, and when it expires.</h2>
+</div>
+<div class="grid c4">
+<div class="card"><h3>Evidence, not echo</h3><p>Ten feeds repeating one report count as one report. Confidence comes from independent original evidence.</p></div>
+<div class="card"><h3>Safe by default</h3><p>Private, reserved, protected and shared-CDN infrastructure is excluded from enforcement proposals.</p></div>
+<div class="card"><h3>Public and private kept apart</h3><p>Client-specific intelligence lives in its own scope and can never reach a public collection.</p></div>
+<div class="card"><h3>Auditable</h3><p>A hash-chained audit trail, signed release manifests and reproducible exports.</p></div>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap cta">
+<p class="eyebrow">Part of the HAIDR ecosystem</p>
+<h2>Open intelligence for defenders, built to the standards they already use.</h2>
+<p class="lead">HAIDR-TIX is an independent, Apache-2.0 component of <a href="https://haidr.net/">HAIDR — Harnessing AI for Defense &amp; Red Teaming</a>. Use it as a Python library, a self-hosted service, or a feed for your SIEM.</p>
+<div class="actions"><a class="button" href="/sentinel/">Connect Microsoft Sentinel</a><a class="button secondary" href="/how-it-works/">How it works</a></div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

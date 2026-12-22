@@ -1,0 +1,60 @@
+title: Integrations
+description: Use HAIDR-TIX intelligence with Microsoft Sentinel, Defender XDR, Azure Firewall, Azure WAF, Google Cloud Armor, AWS WAF, Wazuh, Splunk, Elastic, MISP, OpenCTI, Suricata and any STIX/TAXII platform.
+path: /integrations/
+---
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Cloud-independent</p>
+<h1>One governed source, many consumers</h1>
+<p class="lead">Platforms that speak TAXII 2.1 consume HAIDR-TIX directly. For everything else, HAIDR-TIX generates reviewable packages with diffs, expiry and rollback plans. Nothing is pushed into a live blocking policy automatically.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="table-wrap"><table>
+<thead><tr><th>Platform</th><th>How it consumes HAIDR-TIX</th><th>What it gets</th><th>v0.1.0 status</th></tr></thead>
+<tbody>
+<tr><td><strong>Microsoft Sentinel</strong></td><td>Native Threat Intelligence - TAXII connector</td><td>STIX indicators, KQL analytics via Sentinel Repositories</td><td><span class="status dev">primary · in development</span></td></tr>
+<tr><td>Microsoft Defender XDR</td><td>Custom indicator import file (Audit action by default)</td><td>IPs, domains, URLs, file hashes with expiry</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Azure Firewall</td><td>IP Group and application-rule proposals, policy assessment</td><td>IPs and domains; threat-intelligence and IDPS mode report</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Azure WAF</td><td>Custom-rule candidates for Application Gateway and Front Door</td><td>IP and user-agent prefix rules, existing managed rules preserved</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Google Cloud Armor</td><td>Address-group candidates and preview-mode rule proposals</td><td>Separate IPv4 and IPv6 groups</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>AWS WAF</td><td>WAFv2 IP set candidates and Count-mode rules</td><td>Separate IPv4 and IPv6 sets, Regional or CloudFront scope, LockToken-safe updates</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Wazuh</td><td>CDB lists and custom rules</td><td>IP, domain and hash matching validated against synthetic logs</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Splunk</td><td>Lookup files and saved-search templates</td><td>Indicator lookups</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>Elastic Security</td><td>ECS <code>threat.indicator</code> documents</td><td>Indicator match rules</td><td><span class="status dev">review package</span></td></tr>
+<tr><td>MISP</td><td>TAXII / STIX import or MISP feed format</td><td>Indicators with attribution</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>OpenCTI</td><td>TAXII 2.1 feed or STIX bundle import</td><td>Indicators, frameworks and relationships</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>Suricata</td><td>Rules and datasets</td><td>IP, domain and user-agent matching</td><td><span class="status dev">in development</span></td></tr>
+<tr><td>Anything else</td><td>TAXII 2.1, STIX 2.1, REST API, CSV, JSON, plain IP and domain lists</td><td>Portable, standard formats</td><td><span class="status dev">in development</span></td></tr>
+</tbody></table></div>
+<p class="note">Statuses will be updated as each adapter passes its tests. The repository's <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/COMPATIBILITY.md">COMPATIBILITY.md</a> records whether each integration is unit-tested, mock-tested, integration-tested or untested, and the platform limits it respects.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<p class="eyebrow">Safety rules for every adapter</p>
+<h2>Proposals, not pushes</h2>
+<ul class="checklist">
+<li>Write access to any platform is disabled by default</li>
+<li>Only approved, high-confidence, unexpired indicators are proposed for enforcement</li>
+<li>Protected, private, shared-CDN and generic user-agent values are always excluded</li>
+<li>Every package includes a diff, an expiry date and a rollback plan</li>
+<li>Count, Log and preview modes come first; blocking is a separate, reviewed step</li>
+</ul>
+</div>
+<div>
+<p class="eyebrow">Know the limits</p>
+<h2>What each platform can and cannot do</h2>
+<ul class="crosslist">
+<li>Azure Firewall cannot match HTTP user agents</li>
+<li>Azure Firewall Premium IDPS does not accept arbitrary third-party Suricata signatures</li>
+<li>Rule formats cannot be translated losslessly between platforms</li>
+<li>Most firewalls and WAFs cannot consume TAXII directly</li>
+</ul>
+</div>
+</div>
+</section>

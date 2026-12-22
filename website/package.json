@@ -1,0 +1,19 @@
+{
+  "name": "haidr-tix-website",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Static website for HAIDR-TIX (https://tix.haidr.net). Part of the HAIDR ecosystem.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "python3 build.py",
+    "check": "python3 build.py --check",
+    "dev": "wrangler dev",
+    "deploy": "python3 build.py --check && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.118.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

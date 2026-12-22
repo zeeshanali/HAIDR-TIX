@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feeds &amp; collections — HAIDR-TIX</title>
+<meta name="description" content="HAIDR-TIX TAXII 2.1 collections, detection-rule releases and signed exports, and how to connect any TAXII 2.1 client.">
+<link rel="canonical" href="https://tix.haidr.net/feeds/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Feeds &amp; collections — HAIDR-TIX">
+<meta property="og:description" content="HAIDR-TIX TAXII 2.1 collections, detection-rule releases and signed exports, and how to connect any TAXII 2.1 client.">
+<meta property="og:url" content="https://tix.haidr.net/feeds/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/" aria-current="page">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/" aria-current="page">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Distribution</p>
+<h1>Feeds, collections and releases</h1>
+<p class="lead">HAIDR-TIX publishes standard STIX 2.1 objects to TAXII 2.1 collections, detection rules to version control, and signed export releases. Each channel is versioned and reproducible.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="callout"><p><strong>The public feed is not live yet.</strong> The proposed public endpoint is <code>https://taxii.haidr.net/taxii2/</code>. It will open only after the first sources have passed licence review and analyst approval. You can run your own feed today: HAIDR-TIX publishes to any standards-compliant TAXII 2.1 server, with OpenTAXII as the default.</p></div>
+<h2>Logical collections</h2>
+<div class="grid c2">
+<div class="card accent-blue"><p class="num">HAIDR-AGENTIC-INDICATORS</p><h3>Agentic Threat Indicators</h3><p>Approved indicators at contextual confidence or higher (score 50 and above) for AI-assisted offensive frameworks.</p></div>
+<div class="card accent-green"><p class="num">HAIDR-CURATED-HIGH-CONFIDENCE</p><h3>High-Confidence Curated Indicators</h3><p>Approved, high-confidence (80 and above), enforceable observable types with no exclusion flags. Suitable for matching analytics.</p></div>
+<div class="card accent-purple"><p class="num">HAIDR-BEHAVIORAL</p><h3>Behavioral Threat Intelligence</h3><p>Attack patterns, tools, intrusion sets and verified relationships, mapped to MITRE ATT&amp;CK.</p></div>
+<div class="card accent-amber"><p class="num">HAIDR-EMERGING-HUNTING</p><h3>Emerging Threats for Hunting</h3><p>Recent, approved intelligence for threat hunting. Not intended for blocking.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Connect any TAXII 2.1 client</h2>
+<pre><code><span class="c-cmt"># Discover API roots and collections (reader identity)</span>
+curl -u "$READER_USER:$READER_PASSWORD" \
+  -H 'Accept: application/taxii+json;version=2.1' \
+  https://&lt;your-taxii-host&gt;/taxii2/
+
+<span class="c-cmt"># Python, with the OASIS taxii2-client</span>
+<span class="c-key">from</span> taxii2client.v21 <span class="c-key">import</span> Collection, as_pages
+c = Collection(<span class="c-str">"https://&lt;host&gt;/&lt;api-root&gt;/collections/&lt;id&gt;/"</span>,
+               user=<span class="c-str">"&lt;reader&gt;"</span>, password=<span class="c-str">"&lt;password&gt;"</span>)
+<span class="c-key">for</span> page <span class="c-key">in</span> as_pages(c.get_objects, per_request=<span class="c-str">500</span>):
+    ...</code></pre>
+<p class="note">Use <code>added_after</code> for incremental polling. Revocations arrive as new object versions with <code>revoked: true</code>.</p>
+</div>
+<div>
+<h2>Every object is traceable</h2>
+<ul class="checklist">
+<li>Deterministic STIX identifiers, so consumers update instead of duplicating</li>
+<li>Explicit <code>valid_from</code> and <code>valid_until</code> on every indicator</li>
+<li>Original evidence in <code>external_references</code>, with source attribution</li>
+<li>Confidence, tier and rationale as documented <code>x_haidr_*</code> properties</li>
+<li>TLP markings; public collections carry only TLP:CLEAR and TLP:GREEN</li>
+</ul>
+<h2>Signed releases</h2>
+<p>Each export release contains STIX, CSV and JSON files, platform review packages, a <code>SHA256SUMS</code> file and an Ed25519-signed <code>manifest.json</code>. The same registry state always produces byte-identical files.</p>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<h2>Detection rules are a separate channel</h2>
+<p>TAXII collections carry only standard STIX objects. Detection rules (KQL, Sigma, Suricata, Zeek, YARA, Azure WAF and Wazuh) live in the repository's <code>detections/</code> directory with full metadata, and move through a reviewed update workflow. When a third-party rule's redistribution rights are unclear, HAIDR-TIX publishes a reference and metadata instead of copying it.</p>
+<div class="actions"><a class="button" href="https://github.com/zeeshanali/HAIDR-TIX">Browse the repository</a><a class="button secondary" href="/governance/">Publication policy</a></div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

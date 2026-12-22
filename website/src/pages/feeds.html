@@ -1,0 +1,64 @@
+title: Feeds & collections
+description: HAIDR-TIX TAXII 2.1 collections, detection-rule releases and signed exports, and how to connect any TAXII 2.1 client.
+path: /feeds/
+---
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Distribution</p>
+<h1>Feeds, collections and releases</h1>
+<p class="lead">HAIDR-TIX publishes standard STIX 2.1 objects to TAXII 2.1 collections, detection rules to version control, and signed export releases. Each channel is versioned and reproducible.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="callout"><p><strong>The public feed is not live yet.</strong> The proposed public endpoint is <code>https://taxii.haidr.net/taxii2/</code>. It will open only after the first sources have passed licence review and analyst approval. You can run your own feed today: HAIDR-TIX publishes to any standards-compliant TAXII 2.1 server, with OpenTAXII as the default.</p></div>
+<h2>Logical collections</h2>
+<div class="grid c2">
+<div class="card accent-blue"><p class="num">HAIDR-AGENTIC-INDICATORS</p><h3>Agentic Threat Indicators</h3><p>Approved indicators at contextual confidence or higher (score 50 and above) for AI-assisted offensive frameworks.</p></div>
+<div class="card accent-green"><p class="num">HAIDR-CURATED-HIGH-CONFIDENCE</p><h3>High-Confidence Curated Indicators</h3><p>Approved, high-confidence (80 and above), enforceable observable types with no exclusion flags. Suitable for matching analytics.</p></div>
+<div class="card accent-purple"><p class="num">HAIDR-BEHAVIORAL</p><h3>Behavioral Threat Intelligence</h3><p>Attack patterns, tools, intrusion sets and verified relationships, mapped to MITRE ATT&amp;CK.</p></div>
+<div class="card accent-amber"><p class="num">HAIDR-EMERGING-HUNTING</p><h3>Emerging Threats for Hunting</h3><p>Recent, approved intelligence for threat hunting. Not intended for blocking.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Connect any TAXII 2.1 client</h2>
+<pre><code><span class="c-cmt"># Discover API roots and collections (reader identity)</span>
+curl -u "$READER_USER:$READER_PASSWORD" \
+  -H 'Accept: application/taxii+json;version=2.1' \
+  https://&lt;your-taxii-host&gt;/taxii2/
+
+<span class="c-cmt"># Python, with the OASIS taxii2-client</span>
+<span class="c-key">from</span> taxii2client.v21 <span class="c-key">import</span> Collection, as_pages
+c = Collection(<span class="c-str">"https://&lt;host&gt;/&lt;api-root&gt;/collections/&lt;id&gt;/"</span>,
+               user=<span class="c-str">"&lt;reader&gt;"</span>, password=<span class="c-str">"&lt;password&gt;"</span>)
+<span class="c-key">for</span> page <span class="c-key">in</span> as_pages(c.get_objects, per_request=<span class="c-str">500</span>):
+    ...</code></pre>
+<p class="note">Use <code>added_after</code> for incremental polling. Revocations arrive as new object versions with <code>revoked: true</code>.</p>
+</div>
+<div>
+<h2>Every object is traceable</h2>
+<ul class="checklist">
+<li>Deterministic STIX identifiers, so consumers update instead of duplicating</li>
+<li>Explicit <code>valid_from</code> and <code>valid_until</code> on every indicator</li>
+<li>Original evidence in <code>external_references</code>, with source attribution</li>
+<li>Confidence, tier and rationale as documented <code>x_haidr_*</code> properties</li>
+<li>TLP markings; public collections carry only TLP:CLEAR and TLP:GREEN</li>
+</ul>
+<h2>Signed releases</h2>
+<p>Each export release contains STIX, CSV and JSON files, platform review packages, a <code>SHA256SUMS</code> file and an Ed25519-signed <code>manifest.json</code>. The same registry state always produces byte-identical files.</p>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<h2>Detection rules are a separate channel</h2>
+<p>TAXII collections carry only standard STIX objects. Detection rules (KQL, Sigma, Suricata, Zeek, YARA, Azure WAF and Wazuh) live in the repository's <code>detections/</code> directory with full metadata, and move through a reviewed update workflow. When a third-party rule's redistribution rights are unclear, HAIDR-TIX publishes a reference and metadata instead of copying it.</p>
+<div class="actions"><a class="button" href="https://github.com/zeeshanali/HAIDR-TIX">Browse the repository</a><a class="button secondary" href="/governance/">Publication policy</a></div>
+</div>
+</section>

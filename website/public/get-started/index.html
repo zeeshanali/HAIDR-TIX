@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get started — HAIDR-TIX</title>
+<meta name="description" content="Install HAIDR-TIX locally, with Docker Compose, or on Azure, AWS, Google Cloud, Oracle Cloud, Kubernetes or any Linux server.">
+<link rel="canonical" href="https://tix.haidr.net/get-started/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Get started — HAIDR-TIX">
+<meta property="og:description" content="Install HAIDR-TIX locally, with Docker Compose, or on Azure, AWS, Google Cloud, Oracle Cloud, Kubernetes or any Linux server.">
+<meta property="og:url" content="https://tix.haidr.net/get-started/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/" aria-current="page">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/" aria-current="page">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Install</p>
+<h1>Get started with HAIDR-TIX</h1>
+<p class="lead">Run it on a laptop in minutes with synthetic demo data, then deploy it on the platform you already use. HAIDR-TIX needs Python 3.12+ and PostgreSQL in production; SQLite is fine for evaluation.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<h2>From source, in a virtual environment</h2>
+<pre><code>git clone https://github.com/zeeshanali/HAIDR-TIX.git
+cd HAIDR-TIX
+python3.12 -m venv .venv
+. .venv/bin/activate
+pip install -e ".[postgres]"
+
+haidr-tix --version
+haidr-tix db upgrade              <span class="c-cmt"># create the registry schema</span>
+haidr-tix source list             <span class="c-cmt"># configured sources and licence status</span>
+haidr-tix ingest --all --dry-run  <span class="c-cmt"># fetch and parse, write nothing</span>
+haidr-tix ingest --all
+haidr-tix status</code></pre>
+</div>
+<div>
+<h2>With Docker Compose</h2>
+<pre><code>git clone https://github.com/zeeshanali/HAIDR-TIX.git
+cd HAIDR-TIX
+cp .env.example .env               <span class="c-cmt"># set your own secrets</span>
+docker compose up -d               <span class="c-cmt"># PostgreSQL, API, worker, OpenTAXII, proxy</span></code></pre>
+<p>The Compose stack runs PostgreSQL, database migrations, the API and dashboard, the scheduled worker, a local OpenTAXII server and an HTTPS reverse proxy. Administration stays on the private network.</p>
+<h3>Then review and publish</h3>
+<pre><code>haidr-tix review list
+haidr-tix export --format stix --collection haidr-agentic-indicators
+haidr-tix publish --collection staging --dry-run</code></pre>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Deploy anywhere</p>
+<h2>Guides for every major platform</h2>
+<p>Each guide covers prerequisites, secrets, the database, scheduled jobs, HTTPS and restricted admin access, the TAXII server, connecting Microsoft Sentinel, backups and teardown. Cloud templates are provided as code and labelled with their integration-test status. Nothing is provisioned for you.</p>
+</div>
+<div class="grid c3">
+<div class="card accent-blue"><h3>Microsoft Azure</h3><p>Container Apps scheduled jobs, Azure Database for PostgreSQL, Key Vault and Azure Monitor (Bicep).</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/AZURE.md">Azure guide →</a></p></div>
+<div class="card accent-amber"><h3>Amazon Web Services</h3><p>ECS on Fargate with EventBridge Scheduler, RDS PostgreSQL, Secrets Manager and CloudWatch (Terraform).</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/AWS.md">AWS guide →</a></p></div>
+<div class="card accent-green"><h3>Google Cloud</h3><p>Cloud Run Jobs, Cloud Scheduler, Cloud SQL, Secret Manager and Cloud Monitoring (Terraform).</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/GCP.md">Google Cloud guide →</a></p></div>
+<div class="card accent-red"><h3>Oracle Cloud</h3><p>Container Instances or OKE, OCI Database with PostgreSQL, OCI Vault, Logging and Monitoring (Terraform).</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/ORACLE.md">Oracle Cloud guide →</a></p></div>
+<div class="card accent-purple"><h3>Kubernetes</h3><p>Deployments, CronJobs with single-writer protection, network policies, probes and resource limits (Kustomize).</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/KUBERNETES.md">Kubernetes guide →</a></p></div>
+<div class="card"><h3>Any Linux server</h3><p>Docker Compose on a VPS (for example Hetzner) with HTTPS, persistent volumes, backups, restore and upgrades.</p><p><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/cloud/SELF_HOSTED.md">Self-hosted guide →</a></p></div>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<h2>Use it as a library</h2>
+<pre><code>pip install "haidr-tix @ git+https://github.com/zeeshanali/HAIDR-TIX.git"</code></pre>
+<p>The public Python API covers settings, the registry, observable validation and normalization, confidence scoring, STIX export and bundle validation. Everything else is internal.</p>
+</div>
+<div>
+<h2>Next steps</h2>
+<ul class="checklist">
+<li><a href="/sentinel/">Connect Microsoft Sentinel</a></li>
+<li><a href="/integrations/">Generate packages for your WAF, firewall or SIEM</a></li>
+<li><a href="/governance/">Review the publication policy before you share intelligence</a></li>
+<li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/INSTALL.md">Read the full installation guide</a></li>
+</ul>
+</div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

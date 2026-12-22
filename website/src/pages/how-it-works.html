@@ -1,0 +1,89 @@
+title: How it works
+description: How HAIDR-TIX collects, quarantines, validates, scores, reviews and publishes threat intelligence about AI-assisted offensive frameworks.
+path: /how-it-works/
+---
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Architecture</p>
+<h1>From untrusted sources to governed intelligence</h1>
+<p class="lead">HAIDR-TIX is a deterministic, rule-based pipeline. It does not depend on a language model, and every stage can be inspected, tested and audited.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<ol class="steps">
+<li><h3>Approved source adapters</h3><p>Independent adapters for GitHub releases and repositories, TAXII 2.1 servers, STIX bundles, HTTPS and CSV feeds, vendor APIs and analyst-curated files. Each source declares its owner, licence, reliability, handling (TLP) and allowed hosts.</p></li>
+<li><h3>Hardened collection</h3><p>HTTPS with verified TLS, host allow-lists checked on every redirect, timeouts, size caps, retries with exponential backoff, rate limits, ETag and Last-Modified, and SHA-256 or signed-manifest verification.</p></li>
+<li><h3>Quarantine</h3><p>Raw artifacts are stored read-only and content-addressed. Nothing downloaded is ever executed. Archives are read in memory with strict limits.</p></li>
+<li><h3>Validation &amp; normalization</h3><p>Observables are canonicalised (IPs, CIDRs, domains, URLs, hashes, user agents, STIX patterns). Malformed data and over-broad ranges are rejected; risky values are flagged.</p></li>
+<li><h3>Registry: assertions vs. conclusions</h3><p>Each source's claim is stored as an <em>assertion</em> with its original content. HAIDR's <em>conclusion</em> about the observable is separate and never overwrites a source.</p></li>
+<li><h3>Confidence, expiry &amp; governance</h3><p>A configurable scoring policy, explicit validity windows, conflict detection and licence/TLP gates decide what may be published, and where.</p></li>
+<li><h3>Analyst review</h3><p>Nothing enters a public collection without approval. Decisions are recorded with identity and reason.</p></li>
+<li><h3>Publication</h3><p>Validated STIX 2.1 bundles to TAXII, detection rules to version control, and platform review packages, all with checksums and signed manifests.</p></li>
+</ol>
+</div>
+<div>
+<div class="callout info"><p><strong>Last-known-good by design.</strong> If a source is unreachable, nothing is deleted. A failed run never erases intelligence.</p></div>
+<div class="callout"><p><strong>Disappearance is not revocation.</strong> When an indicator vanishes from an upstream feed it is flagged for reconciliation. Only an explicit upstream revocation or an analyst decision revokes it.</p></div>
+<div class="callout ok"><p><strong>Single writer.</strong> Scheduled jobs take a database advisory lock (or a file lock on SQLite). Overlapping runs skip instead of corrupting state.</p></div>
+<h3>Default schedule (configurable)</h3>
+<div class="table-wrap"><table><thead><tr><th>Job</th><th>Interval</th></tr></thead><tbody>
+<tr><td>Threat indicators</td><td>Every 4 hours</td></tr>
+<tr><td>Detection-rule releases</td><td>Daily</td></tr>
+<tr><td>Expiration &amp; revocation</td><td>Every 4 hours</td></tr>
+<tr><td>Source health</td><td>Every run</td></tr>
+</tbody></table></div>
+<p class="note">Runs under cron, systemd timers, Kubernetes CronJobs or cloud scheduled container jobs.</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Confidence model</p>
+<h2>Scores you can explain to an auditor</h2>
+<p>Every score comes with an ordered rationale listing each factor and its contribution. Thresholds are starting points, not proof of malice, and are fully configurable.</p>
+</div>
+<div class="grid c3">
+<div class="card accent-green"><p class="num">80–100</p><h3>High-confidence candidate</h3><p>Eligible for the curated collection and enforcement proposals after source and publication review.</p></div>
+<div class="card accent-blue"><p class="num">50–79</p><h3>Contextual intelligence</h3><p>For threat hunting and enrichment. Not proposed for blocking.</p></div>
+<div class="card accent-amber"><p class="num">BELOW 50</p><h3>Quarantine / review</h3><p>Held for analyst review and never published automatically.</p></div>
+</div>
+<h3>Factors</h3>
+<ul class="chips"><li>source reliability</li><li>evidence strength</li><li>independent corroboration</li><li>recency</li><li>indicator type</li><li>shared hosting &amp; CDN</li><li>false-positive risk</li><li>expiry</li><li>prior analyst decisions</li></ul>
+</div>
+</section>
+
+<section>
+<div class="wrap split">
+<div>
+<p class="eyebrow">Library and service</p>
+<h2>Use it your way</h2>
+<p>HAIDR-TIX ships as one Python package with a small, stable public API, a command-line worker and a FastAPI service. The TAXII server is a separate, standard service, so consumers never depend on HAIDR-TIX internals.</p>
+<pre><code><span class="c-key">import</span> haidr_tix <span class="c-key">as</span> tix
+
+res = tix.validate_observable(<span class="c-str">"ipv4-addr"</span>, <span class="c-str">"203.0.113.7"</span>)
+<span class="c-cmt"># ValidationResult(ok=True, flags=[...], ...)</span>
+
+<span class="c-key">with</span> tix.Registry.open(tix.Settings()) <span class="c-key">as</span> registry:
+    bundle = tix.export_stix_bundle(registry, <span class="c-str">"haidr-agentic-indicators"</span>)
+    report = tix.validate_stix_bundle(bundle)</code></pre>
+</div>
+<div>
+<p class="eyebrow">Technology</p>
+<h2>Standards, not lock-in</h2>
+<ul class="checklist">
+<li>Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic</li>
+<li>PostgreSQL in production, SQLite for development</li>
+<li>Official OASIS <code>stix2</code>, <code>stix2-validator</code> and <code>taxii2-client</code> libraries</li>
+<li>OpenTAXII (MISP-maintained) as the default TAXII 2.1 server, replaceable</li>
+<li>MITRE ATT&amp;CK mapping and Traffic Light Protocol markings</li>
+<li>Structured JSON logs, Prometheus metrics, health checks and audit trails</li>
+<li>Docker, Compose, Kubernetes and Azure, AWS and Google Cloud templates</li>
+</ul>
+</div>
+</div>
+</section>

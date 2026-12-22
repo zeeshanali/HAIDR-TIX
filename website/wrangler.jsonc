@@ -1,0 +1,19 @@
+{
+  // HAIDR-TIX website: static assets served by a Cloudflare Worker (no Worker code).
+  // `wrangler deploy` uploads ./public and attaches the custom domain below, creating
+  // its DNS record and certificate. Never put account IDs, API tokens or secrets here:
+  // authenticate with `wrangler login` or a CLOUDFLARE_API_TOKEN environment variable.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "haidr-tix-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "tix.haidr.net", "custom_domain": true }
+  ],
+  "workers_dev": false,
+  "preview_urls": false
+}

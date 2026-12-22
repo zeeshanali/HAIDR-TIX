@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap — HAIDR-TIX</title>
+<meta name="description" content="HAIDR-TIX development phases, current status and what comes after the v0.1.0 release candidate.">
+<link rel="canonical" href="https://tix.haidr.net/roadmap/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Roadmap — HAIDR-TIX">
+<meta property="og:description" content="HAIDR-TIX development phases, current status and what comes after the v0.1.0 release candidate.">
+<meta property="og:url" content="https://tix.haidr.net/roadmap/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/" aria-current="page">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/" aria-current="page">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Roadmap</p>
+<h1>Where HAIDR-TIX is heading</h1>
+<p class="lead">Development follows fourteen phases, each closed with tests, documentation and recorded results. The live status, test results and open research items are kept in <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/ROADMAP.md">ROADMAP.md</a>.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="table-wrap"><table>
+<thead><tr><th>Phase</th><th>Scope</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Foundations, architecture, threat model, decision records</td><td><span class="status ok">done</span></td></tr>
+<tr><td>1–2</td><td>Source research, source registry and hardened ingestion pipeline</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>3–4</td><td>Central registry, confidence scoring and data governance</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>5–6</td><td>STIX 2.1 publication and TAXII 2.1 exchange (OpenTAXII)</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>7</td><td>Microsoft Sentinel integration and analytics</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>8</td><td>Multi-cloud security adapters (review-only)</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>9</td><td>Detection-rule repository and update workflow</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>10</td><td>Administration dashboard and REST API</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>11</td><td>HAIDR integration, read-only MCP server, optional analyst assistance</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>12</td><td>Deployment on Docker, Kubernetes, Azure, AWS, Google Cloud, Oracle Cloud and Linux</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>13</td><td>Testing and quality assurance</td><td><span class="status dev">in progress</span></td></tr>
+<tr><td>14</td><td>Open-source release preparation: v0.1.0 release candidate</td><td><span class="status plan">planned</span></td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Before the public feed opens</h2>
+<ul class="checklist">
+<li>Licence review recorded for each initial source</li>
+<li>Interoperability tested against a real TAXII 2.1 server with an independent client</li>
+<li>Sentinel ingestion and analytics validated in an authorised staging workspace</li>
+<li>Security checks, signed releases and a published compatibility matrix</li>
+</ul>
+</div>
+<div>
+<h2>How to help</h2>
+<p>Propose a source (with licence evidence), contribute or review detection rules, report false positives, or test an integration on your platform. Contributions are welcome under Apache-2.0.</p>
+<div class="actions"><a class="button" href="https://github.com/zeeshanali/HAIDR-TIX">Contribute on GitHub</a></div>
+</div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

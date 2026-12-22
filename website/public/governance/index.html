@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Governance — HAIDR-TIX</title>
+<meta name="description" content="How HAIDR-TIX governs threat intelligence - licence review, TLP handling, public/private isolation, analyst approval, expiry, revocation and auditability.">
+<link rel="canonical" href="https://tix.haidr.net/governance/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Governance — HAIDR-TIX">
+<meta property="og:description" content="How HAIDR-TIX governs threat intelligence - licence review, TLP handling, public/private isolation, analyst approval, expiry, revocation and auditability.">
+<meta property="og:url" content="https://tix.haidr.net/governance/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/" aria-current="page">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/" aria-current="page">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Security &amp; governance</p>
+<h1>Capability with accountability</h1>
+<p class="lead">A feed that many organisations rely on has to be harder to poison than to use. HAIDR-TIX treats every source as untrusted, every claim as attributable, and every publication as a reviewed decision.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="grid c3">
+<div class="card accent-blue"><h3>Licence gate, closed by default</h3><p>Every source records its licence, redistribution rights and required attribution. Nothing from a source reaches a public collection until a person has reviewed and recorded those terms.</p></div>
+<div class="card accent-green"><h3>TLP respected</h3><p>Indicators carry Traffic Light Protocol markings. Public collections accept TLP:CLEAR and TLP:GREEN only. AMBER and RED never leave their scope.</p></div>
+<div class="card accent-purple"><h3>Public and private isolated</h3><p>Client-specific intelligence lives in its own scope in the data model. Public selection, export and tests each enforce that it can never enter a public collection.</p></div>
+<div class="card accent-amber"><h3>Human approval</h3><p>Analysts approve, reject, mark false positives or revoke, always with a recorded identity and reason. Optional AI assistance can only add advisory notes.</p></div>
+<div class="card accent-red"><h3>Protected infrastructure</h3><p>Private, reserved and documentation ranges, major platform and resolver infrastructure, CDNs, tunnelling and paste services are flagged and never proposed for blocking.</p></div>
+<div class="card"><h3>Auditable end to end</h3><p>A hash-chained audit log, publication history, signed release manifests and reproducible exports. Every state change can be traced.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Lifecycle rules</h2>
+<ul class="checklist">
+<li>Every indicator has an explicit validity window, with defaults per indicator type</li>
+<li>Expired indicators stop being published as active</li>
+<li>Revocations are published as new versions, so consumers learn about them</li>
+<li>An indicator disappearing upstream triggers reconciliation, never silent revocation</li>
+<li>Conflicting source claims open a conflict for an analyst to resolve</li>
+<li>A failed source never erases existing intelligence</li>
+</ul>
+</div>
+<div>
+<h2>What HAIDR-TIX will not do</h2>
+<ul class="crosslist">
+<li>Scan, probe or exploit anything</li>
+<li>Harvest credentials or customer data</li>
+<li>Push unreviewed intelligence into blocking policies</li>
+<li>Treat the mere presence of a security tool as proof of an attack</li>
+<li>Let an AI model approve, score or publish intelligence</li>
+<li>Redistribute third-party content whose licence has not been reviewed</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<h2>Report a vulnerability or a false positive</h2>
+<p>Please report security issues privately through GitHub's <a href="https://github.com/zeeshanali/HAIDR-TIX/security">private vulnerability reporting</a>. To report a false positive or request removal of an indicator, open an issue using the false-positive template. Include the indicator and your evidence, but never confidential data.</p>
+<p>The full threat model, decision records and source-governance policy are published in the repository: <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/THREAT_MODEL.md">THREAT_MODEL.md</a>, <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/DECISIONS.md">DECISIONS.md</a>, and the source governance guide.</p>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

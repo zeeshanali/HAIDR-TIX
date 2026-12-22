@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microsoft Sentinel — HAIDR-TIX</title>
+<meta name="description" content="Connect Microsoft Sentinel to HAIDR-TIX with the native Threat Intelligence - TAXII connector, query ThreatIntelIndicators correctly, and deploy reviewed detections through Sentinel Repositories.">
+<link rel="canonical" href="https://tix.haidr.net/sentinel/">
+<meta property="og:site_name" content="HAIDR-TIX">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Microsoft Sentinel — HAIDR-TIX">
+<meta property="og:description" content="Connect Microsoft Sentinel to HAIDR-TIX with the native Threat Intelligence - TAXII connector, query ThreatIntelIndicators correctly, and deploy reviewed detections through Sentinel Repositories.">
+<meta property="og:url" content="https://tix.haidr.net/sentinel/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b131d">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/assets/site.7886eb438c.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header"><div class="wrap top">
+<a class="brand" href="/"><img class="brand-logo" src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><span class="brand-product">TIX</span><span class="brand-sub">Threat Intelligence Exchange</span></a>
+<nav class="nav-desktop" aria-label="Main"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/" aria-current="page">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></nav>
+<a class="button small secondary" href="https://github.com/zeeshanali/HAIDR-TIX">GitHub</a>
+<details class="nav-mobile"><summary>Menu</summary><nav aria-label="Main (mobile)"><ul><li><a href="/">Overview</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/sentinel/" aria-current="page">Sentinel</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/feeds/">Feeds</a></li><li><a href="/governance/">Governance</a></li><li><a href="/get-started/">Get started</a></li><li><a href="/roadmap/">Roadmap</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">GitHub repository</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></nav></details>
+</div></header>
+<main id="main">
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Primary integration</p>
+<h1>Microsoft Sentinel, natively</h1>
+<p class="lead">Sentinel consumes HAIDR-TIX through its built-in <strong>Threat Intelligence - TAXII</strong> data connector. No custom code runs in your tenant, and detections arrive separately as reviewed analytics rules.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="callout"><p><strong>Status:</strong> the public TAXII service is not live yet (the proposed endpoint is <code>https://taxii.haidr.net/taxii2/</code>). Until then, point Sentinel at your own HAIDR-TIX staging or production TAXII server. Detection rules ship as <em>experimental</em> until they have been validated against real telemetry in a staging workspace.</p></div>
+<div class="split">
+<div>
+<h2>Connect in five steps</h2>
+<ol class="steps">
+<li><h3>Install the solution</h3><p>In Content hub, install the <strong>Threat Intelligence</strong> solution. You need the Microsoft Sentinel Contributor role on the resource group.</p></li>
+<li><h3>Open the TAXII connector</h3><p>Open the <strong>Threat Intelligence - TAXII</strong> data connector page and add a new server.</p></li>
+<li><h3>Enter the server details</h3><p>Friendly name, <strong>API root URL</strong> (for example <code>https://&lt;your-host&gt;/taxii2/&lt;api-root&gt;/</code>), the <strong>collection ID</strong> (a UUID shown by <code>haidr-tix</code> and your TAXII server), and a dedicated read-only <strong>username and password</strong>.</p></li>
+<li><h3>Choose the polling frequency</h3><p>Pick the polling frequency and lookback. HAIDR-TIX refreshes indicators every four hours by default, so hourly polling is more than enough.</p></li>
+<li><h3>Verify ingestion</h3><p>Indicators should appear on the Threat intelligence page and in the <code>ThreatIntelIndicators</code> table within minutes of the first poll.</p></li>
+</ol>
+</div>
+<div>
+<h2>Which collection?</h2>
+<div class="table-wrap"><table><thead><tr><th>Collection</th><th>Use in Sentinel</th></tr></thead><tbody>
+<tr><td><code>haidr-curated-high-confidence</code></td><td>Matching analytics that may raise incidents</td></tr>
+<tr><td><code>haidr-agentic-indicators</code></td><td>Broader context and enrichment</td></tr>
+<tr><td><code>haidr-emerging-hunting</code></td><td>Hunting queries only</td></tr>
+<tr><td><code>haidr-behavioral</code></td><td>ATT&amp;CK and framework context (connector support for non-indicator objects to be confirmed)</td></tr>
+</tbody></table></div>
+<p class="note">Use a separate reader identity per consumer. Never give Sentinel the TAXII writer credentials.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Query hygiene</p>
+<h2>Query the latest version, and only what is still valid</h2>
+<p>A threat intelligence table holds every version of every indicator. Detections must select the latest version and respect activity, revocation, expiry and confidence, or they will alert on intelligence that has already been withdrawn.</p>
+</div>
+<pre><code><span class="c-cmt">// Active, current HAIDR-TIX indicators (latest version of each indicator only)</span>
+<span class="c-key">let</span> HaidrIdentity = <span class="c-str">"identity--eea46028-4a0c-5662-8b80-68cd56fecc09"</span>;
+ThreatIntelIndicators
+| <span class="c-key">where</span> TimeGenerated &gt; ago(<span class="c-str">30d</span>)
+| <span class="c-key">summarize</span> arg_max(TimeGenerated, *) <span class="c-key">by</span> Id
+| <span class="c-key">where</span> IsActive == true <span class="c-key">and</span> IsDeleted == false <span class="c-key">and</span> Revoked == false
+| <span class="c-key">where</span> isnull(ValidUntil) <span class="c-key">or</span> ValidUntil &gt; now()
+| <span class="c-key">where</span> Confidence &gt;= <span class="c-str">80</span>
+| <span class="c-key">where</span> tostring(Data.created_by_ref) == HaidrIdentity
+| <span class="c-key">project</span> Id, ObservableKey, ObservableValue, Confidence, ValidUntil, Tags</code></pre>
+<p class="note">Every HAIDR-TIX object is created by the same deterministic STIX identity, so you can filter on <code>created_by_ref</code> without depending on connector names. These queries pass HAIDR-TIX's static validation but have not yet been run against live telemetry.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="section-intro">
+<p class="eyebrow">Detection-as-code</p>
+<h2>Behaviour first, indicators second</h2>
+<p>Operators of agentic frameworks rotate IP addresses and user agents. HAIDR-TIX therefore ships behavioural analytics alongside indicator matching, deployed through <a href="https://learn.microsoft.com/en-us/azure/sentinel/ci-cd-custom-content">Sentinel Repositories</a> from GitHub or Azure DevOps after review and staging.</p>
+</div>
+<div class="grid c3">
+<div class="card accent-blue"><h3>Web &amp; WAF</h3><ul><li>Abnormal request volume and error rates</li><li>Known framework request markers</li><li>Indicator matches on web, firewall and WAF logs</li></ul></div>
+<div class="card accent-green"><h3>Identity &amp; cloud</h3><ul><li>Password-spray patterns</li><li>Unexpected service-principal sign-ins</li><li>Credential changes followed by role assignments</li><li>Unusual Key Vault and storage access</li></ul></div>
+<div class="card accent-purple"><h3>Workload</h3><ul><li>Web server processes spawning shells and tools</li><li>Unexpected outbound connections from web servers</li><li>Correlated WAF, identity and workload events</li></ul></div>
+</div>
+<p class="note">An example of a framework-specific request marker: Microsoft Threat Intelligence documents the default ARTEX user agents <code>artex-enrich/*</code> and <code>norma/*</code> (<a href="https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/">source</a>). Operators can change these values, so they complement behavioural detections and never replace them.</p>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<p class="eyebrow">Built in vs. added</p>
+<h2>What Microsoft already gives you</h2>
+<ul class="checklist">
+<li>The native Threat Intelligence - TAXII connector (TAXII 2.0 and 2.1)</li>
+<li>Microsoft's own threat intelligence feeds and Defender XDR detections</li>
+<li>Attack disruption and built-in analytics templates</li>
+<li>Sentinel Repositories for CI/CD of custom content</li>
+</ul>
+</div>
+<div>
+<p class="eyebrow">&nbsp;</p>
+<h2>What HAIDR-TIX adds</h2>
+<ul class="checklist">
+<li>Curated, expiring community intelligence focused on agentic offensive frameworks</li>
+<li>Provenance, confidence rationale and licence handling for every indicator</li>
+<li>Reviewed KQL analytics with telemetry requirements and false-positive notes</li>
+<li>The same intelligence for non-Microsoft tools such as WAFs, Wazuh and Splunk</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<p class="eyebrow">Azure hardening notes</p>
+<h2>Where each signal belongs in Azure</h2>
+<ul>
+<li><strong>Azure Firewall</strong> threat-intelligence filtering uses Microsoft's feed. Premium IDPS does not import arbitrary third-party Suricata signatures. Curated IP lists fit into <em>IP Groups</em> and domains into application-rule proposals, which HAIDR-TIX generates for review.</li>
+<li><strong>User-agent and request markers</strong> are not visible to network rules. They belong in <strong>Azure WAF</strong> custom rules (Application Gateway or Front Door, Log mode first) and in Sentinel KQL.</li>
+<li><strong>Telemetry decides detection.</strong> Enable Entra sign-in logs (including service principals), audit logs, App Service HTTP logs, Application Gateway or Front Door access and WAF logs, Key Vault and Storage diagnostics, Azure Firewall resource-specific logs, and Defender for Endpoint on internet-facing servers. An empty query result proves nothing if the logs are not collected.</li>
+</ul>
+<div class="actions"><a class="button" href="/get-started/">Install HAIDR-TIX</a><a class="button secondary" href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/docs/integrations/SENTINEL.md">Full Sentinel guide</a></div>
+</div>
+</section>
+</main>
+<footer class="site-footer"><div class="wrap">
+<div class="foot">
+<div class="foot-brand"><img src="/brand/haidr-wordmark.png" width="646" height="135" alt="HAIDR"><p>HAIDR-TIX is an open-source component of the HAIDR ecosystem: defensive threat intelligence and detection-as-code for AI-assisted offensive frameworks.</p></div>
+<div><h2 class="foot-heading">Product</h2><ul><li><a href="/how-it-works/">How it works</a></li><li><a href="/feeds/">Feeds &amp; collections</a></li><li><a href="/integrations/">Integrations</a></li><li><a href="/roadmap/">Roadmap</a></li></ul></div>
+<div><h2 class="foot-heading">Use it</h2><ul><li><a href="/get-started/">Get started</a></li><li><a href="/sentinel/">Microsoft Sentinel</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX">Source code</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/issues">Issues</a></li></ul></div>
+<div><h2 class="foot-heading">Trust</h2><ul><li><a href="/governance/">Governance</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/security/policy">Security policy</a></li><li><a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/LICENSE">Apache-2.0 licence</a></li><li><a href="https://haidr.net/">HAIDR ecosystem</a></li></ul></div>
+</div>
+<div class="legal"><span>© 2026 The HAIDR-TIX Authors. Code licensed under Apache-2.0. HAIDR names and logos are trademarks of their owner and are not covered by the code licence.</span><span>Pre-release software. Defensive use only.</span></div>
+</div></footer>
+</body>
+</html>

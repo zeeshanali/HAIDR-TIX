@@ -1,0 +1,59 @@
+title: Governance
+description: How HAIDR-TIX governs threat intelligence - licence review, TLP handling, public/private isolation, analyst approval, expiry, revocation and auditability.
+path: /governance/
+---
+<section class="page-hero">
+<div class="wrap">
+<p class="eyebrow">Security &amp; governance</p>
+<h1>Capability with accountability</h1>
+<p class="lead">A feed that many organisations rely on has to be harder to poison than to use. HAIDR-TIX treats every source as untrusted, every claim as attributable, and every publication as a reviewed decision.</p>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<div class="grid c3">
+<div class="card accent-blue"><h3>Licence gate, closed by default</h3><p>Every source records its licence, redistribution rights and required attribution. Nothing from a source reaches a public collection until a person has reviewed and recorded those terms.</p></div>
+<div class="card accent-green"><h3>TLP respected</h3><p>Indicators carry Traffic Light Protocol markings. Public collections accept TLP:CLEAR and TLP:GREEN only. AMBER and RED never leave their scope.</p></div>
+<div class="card accent-purple"><h3>Public and private isolated</h3><p>Client-specific intelligence lives in its own scope in the data model. Public selection, export and tests each enforce that it can never enter a public collection.</p></div>
+<div class="card accent-amber"><h3>Human approval</h3><p>Analysts approve, reject, mark false positives or revoke, always with a recorded identity and reason. Optional AI assistance can only add advisory notes.</p></div>
+<div class="card accent-red"><h3>Protected infrastructure</h3><p>Private, reserved and documentation ranges, major platform and resolver infrastructure, CDNs, tunnelling and paste services are flagged and never proposed for blocking.</p></div>
+<div class="card"><h3>Auditable end to end</h3><p>A hash-chained audit log, publication history, signed release manifests and reproducible exports. Every state change can be traced.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div>
+<h2>Lifecycle rules</h2>
+<ul class="checklist">
+<li>Every indicator has an explicit validity window, with defaults per indicator type</li>
+<li>Expired indicators stop being published as active</li>
+<li>Revocations are published as new versions, so consumers learn about them</li>
+<li>An indicator disappearing upstream triggers reconciliation, never silent revocation</li>
+<li>Conflicting source claims open a conflict for an analyst to resolve</li>
+<li>A failed source never erases existing intelligence</li>
+</ul>
+</div>
+<div>
+<h2>What HAIDR-TIX will not do</h2>
+<ul class="crosslist">
+<li>Scan, probe or exploit anything</li>
+<li>Harvest credentials or customer data</li>
+<li>Push unreviewed intelligence into blocking policies</li>
+<li>Treat the mere presence of a security tool as proof of an attack</li>
+<li>Let an AI model approve, score or publish intelligence</li>
+<li>Redistribute third-party content whose licence has not been reviewed</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap prose">
+<h2>Report a vulnerability or a false positive</h2>
+<p>Please report security issues privately through GitHub's <a href="https://github.com/zeeshanali/HAIDR-TIX/security">private vulnerability reporting</a>. To report a false positive or request removal of an indicator, open an issue using the false-positive template. Include the indicator and your evidence, but never confidential data.</p>
+<p>The full threat model, decision records and source-governance policy are published in the repository: <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/THREAT_MODEL.md">THREAT_MODEL.md</a>, <a href="https://github.com/zeeshanali/HAIDR-TIX/blob/HEAD/DECISIONS.md">DECISIONS.md</a>, and the source governance guide.</p>
+</div>
+</section>
