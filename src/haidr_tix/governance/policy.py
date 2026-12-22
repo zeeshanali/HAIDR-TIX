@@ -157,12 +157,61 @@ class ExpirationPolicy(BaseModel):
         return self.default_validity_days.get(observable_type, self.fallback_validity_days)
 
 
+AUTO_APPROVE_DEFAULT_BLOCKING_FLAGS = (
+    "protected",
+    "shared_infrastructure",
+    "non_routable",
+    "documentation_address",
+    "reserved_name",
+    "cidr_requires_review",
+    "generic_user_agent",
+    "legitimate_scanner",
+)
+
+
+AutoTier = Literal["high", "contextual"]
+Reliability = Literal["A", "B", "C", "D", "E", "F"]
+
+
+def _default_auto_tiers() -> list[AutoTier]:
+    return ["high", "contextual"]
+
+
+def _default_auto_reliability() -> list[Reliability]:
+    return ["A", "B"]
+
+
+class AutoApprovePolicy(BaseModel):
+    """Policy-based approval so a deployment publishes without waiting for a person.
+
+    Only indicators from licence-reviewed, sufficiently reliable sources, in the
+    listed tiers and with none of the blocking flags, are approved. Everything
+    else stays pending for an analyst. Analyst decisions always win: a rejected or
+    false-positive indicator is never re-approved, and an indicator approved by a
+    person is never reverted. Off unless a policy file enables it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    tiers: list[AutoTier] = Field(default_factory=_default_auto_tiers)
+    source_reliability: list[Reliability] = Field(default_factory=_default_auto_reliability)
+    blocking_flags: list[str] = Field(default_factory=lambda: list(AUTO_APPROVE_DEFAULT_BLOCKING_FLAGS))
+    include_objects: bool = True
+    max_per_run: int = Field(
+        default=5000,
+        ge=1,
+        description="Flood guard: if more candidates than this appear at once, approve none and alert",
+    )
+
+
 class PublicationPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     public_tlps: list[TLP] = Field(default_factory=lambda: [TLP.CLEAR, TLP.GREEN])
     require_approval: bool = True
     require_license_review: bool = True
+    auto_approve: AutoApprovePolicy = Field(default_factory=AutoApprovePolicy)
     allow_non_commercial_sources: bool = Field(
         default=False, description="Public feeds are reused commercially; non-commercial sources stay private"
     )

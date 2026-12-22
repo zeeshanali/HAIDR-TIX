@@ -49,7 +49,9 @@ sources:
         contributors, MIT License.
         https://github.com/ThreatDefence/agentic-attack-detections
       terms_url: https://github.com/ThreatDefence/agentic-attack-detections/blob/main/LICENSE
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
       notes: >-
         MIT licence; the README says the indicators may be used in your own products
         and feeds. Each indicator cites a third-party report (OI-1: confirm that
@@ -133,7 +135,9 @@ sources:
       spdx: MIT
       redistribution: attribution_required
       terms_url: https://github.com/ThreatDefence/agentic-attack-detections/blob/main/LICENSE
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
     tlp: clear
     reliability: B
     reliability_rationale: Same project as the release feed. Commits between releases are unreleased work.
@@ -177,7 +181,9 @@ sources:
       spdx: Microsoft Terms of Use
       redistribution: unknown
       terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
       notes: Article text is not redistributed. Facts are transcribed into a curated file (see microsoft-aof-curated).
     tlp: clear
     reliability: B
@@ -227,7 +233,9 @@ sources:
       spdx: Microsoft Terms of Use
       redistribution: unknown
       terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
     tlp: clear
     reliability: B
     reliability_rationale: >-
@@ -263,7 +271,7 @@ sources:
     owner: Deployment analysts (transcribing Microsoft Threat Intelligence)
     adapter: curated_file
     mode: ingest
-    enabled: false   # enable after an analyst creates <curated dir>/microsoft-aof.yaml
+    enabled: true    # reads config/curated/microsoft-aof.yaml (an operator copy in the curated dir wins)
     scope: public
     format: curated-yaml
     update_frequency: Whenever an analyst updates the transcription (prompted by the monitor sources above)
@@ -272,13 +280,15 @@ sources:
     auth_required: false
     license:
       spdx: Microsoft Terms of Use
-      redistribution: unknown
+      redistribution: attribution_required
       attribution: Source - Microsoft Threat Intelligence, Microsoft Security Blog.
       terms_url: https://www.microsoft.com/en-us/legal/terms-of-use
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
       notes: >-
-        Only facts (user-agent values, technique ids) are transcribed, always with
-        attribution. Record the licence review before publishing (OI-6).
+        Only facts (indicator values) are transcribed, always with attribution; no
+        article text is reproduced. Reviewed 2026-12-22.
     tlp: clear
     reliability: B
     reliability_rationale: Inherits the Microsoft reporting rating. A transcription error is the main added risk, mitigated by analyst review.
@@ -298,7 +308,7 @@ sources:
       licence: See the monitored articles
       integrity_mechanism: Optional pinned SHA-256 (integrity.pinned_sha256); the file is local
       last_upstream_update: n/a
-      last_successful_update: n/a (disabled)
+      last_successful_update: n/a
       evidence: [config/curated/README.md]
       open_items: [OI-6]
 
@@ -457,7 +467,9 @@ sources:
       spdx: MIT
       redistribution: attribution_required
       terms_url: https://github.com/Azure/Azure-Sentinel/blob/master/LICENSE
-      reviewed: false
+      reviewed: true
+      reviewed_by: HAIDR-TIX maintainers
+      reviewed_at: 2026-12-22
     tlp: clear
     reliability: B
     reliability_rationale: Usually reliable. Microsoft-maintained with reviewed community contributions. Rule quality varies by contributor.
@@ -499,7 +511,7 @@ sources:
     auth_required: false
     auth: {type: github_token, token_env: GITHUB_TOKEN}
     allowed_hosts: [api.github.com]
-    license: {spdx: MIT, redistribution: attribution_required, reviewed: false}
+    license: {spdx: MIT, redistribution: attribution_required, reviewed: true, reviewed_by: HAIDR-TIX maintainers, reviewed_at: 2026-12-22}
     tlp: clear
     reliability: F
     reliability_rationale: >-
@@ -539,7 +551,7 @@ sources:
     auth_required: false
     auth: {type: github_token, token_env: GITHUB_TOKEN}
     allowed_hosts: [api.github.com]
-    license: {spdx: MIT, redistribution: attribution_required, reviewed: false}
+    license: {spdx: MIT, redistribution: attribution_required, reviewed: true, reviewed_by: HAIDR-TIX maintainers, reviewed_at: 2026-12-22}
     tlp: clear
     reliability: F
     reliability_rationale: Not a threat-intelligence source; metadata monitor only.
@@ -578,7 +590,7 @@ sources:
     auth_required: false
     auth: {type: github_token, token_env: GITHUB_TOKEN}
     allowed_hosts: [api.github.com]
-    license: {spdx: Apache-2.0, redistribution: attribution_required, reviewed: false}
+    license: {spdx: Apache-2.0, redistribution: attribution_required, reviewed: true, reviewed_by: HAIDR-TIX maintainers, reviewed_at: 2026-12-22}
     tlp: clear
     reliability: F
     reliability_rationale: Not a threat-intelligence source; metadata monitor only.

@@ -1,0 +1,34 @@
+# Facts transcribed from Microsoft Threat Intelligence reporting on agentic
+# offensive frameworks, with attribution. Only indicator values and short
+# descriptions in our own words are recorded; no article text is reproduced.
+#
+# Read by the `microsoft-aof-curated` source in config/sources.yaml. A file with
+# the same name in the operator's curated directory (HAIDR_TIX_CURATED_DIR,
+# default var/curated/) takes precedence over this one.
+#
+# Microsoft notes that threat actors change these values. Treat a match as a lead
+# and prefer the behavioural detections in detections/.
+version: 1
+title: Microsoft Threat Intelligence reporting on ARTEX (transcription)
+publisher: Microsoft Threat Intelligence
+retrieved_at: 2026-12-22
+defaults:
+  frameworks: [artex]
+  confidence: 70
+  tlp: clear
+  valid_days: 180
+  evidence:
+    - source_name: "Microsoft Security Blog: What defenders need to know about ARTEX (2026-11-25)"
+      url: https://www.microsoft.com/en-us/security/blog/2026/11/25/what-defenders-need-to-know-artex-agentic-ai-framework-threat-actors-abuse/
+indicators:
+  - type: user-agent
+    value: "artex-enrich/*"
+    description: >-
+      Default ARTEX user agent, sent with a short title-enrichment request to each
+      newly discovered web asset (reported by Microsoft Threat Intelligence). Operators
+      can change it.
+  - type: user-agent
+    value: "norma/*"
+    description: >-
+      Default user agent of the ARTEX agents' built-in web-fetch tool (reported by
+      Microsoft Threat Intelligence). Operators can change it.

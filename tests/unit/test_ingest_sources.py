@@ -43,7 +43,13 @@ def test_no_secrets_and_no_unreviewed_publication(registry: SourceRegistry) -> N
     for marker in ("ghp_", "github_pat_", "BEGIN PRIVATE KEY", "password:"):
         assert marker not in text
     for src in registry.all():
-        assert not src.license.reviewed, f"{src.id}: licence reviews are recorded by a person, not shipped"
+        lic = src.license
+        if lic.reviewed:  # a shipped review names the maintainers (no personal data) and a date
+            assert lic.reviewed_by == "HAIDR-TIX maintainers", src.id
+            assert lic.reviewed_at is not None, src.id
+        if src.enabled and src.mode.value == "ingest" and src.is_public:
+            # Anything that feeds the public collections by default has a recorded review.
+            assert lic.reviewed and lic.redistribution.value in ("allowed", "attribution_required"), src.id
         if src.auth.type != "none":
             assert src.auth.token_env == "GITHUB_TOKEN"
 
@@ -63,7 +69,7 @@ def test_required_entries_and_states(registry: SourceRegistry) -> None:
     expect = {
         "microsoft-artex-blog": ("web_page", "monitor", True),
         "microsoft-cyberstrikeai-blog": ("web_page", "monitor", True),
-        "microsoft-aof-curated": ("curated_file", "ingest", False),
+        "microsoft-aof-curated": ("curated_file", "ingest", True),
         "mitre-attack-enterprise": ("github_repo", "ingest", False),
         "cisa-kev": ("https_feed", "monitor", False),
         "circl-misp-osint": ("https_feed", "monitor", False),

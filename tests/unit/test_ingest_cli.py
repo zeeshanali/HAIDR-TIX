@@ -104,7 +104,15 @@ def test_status_before_any_run(runner: CliRunner) -> None:
 
 def test_scheduler_commands(runner: CliRunner) -> None:
     listing = json.loads(runner.invoke(app, ["scheduler", "list", "--json"]).stdout)
-    assert {j["job"] for j in listing} == {"indicators", "rules", "expire", "health"}
+    assert {j["job"] for j in listing} == {
+        "indicators",
+        "rules",
+        "publish",
+        "expire",
+        "rescore",
+        "audit-verify",
+        "health",
+    }
     once = runner.invoke(app, ["scheduler", "run-once", "--job", "expire", "--json"])
     assert once.exit_code == 0, once.output
     assert json.loads(once.stdout)["status"] == "success"

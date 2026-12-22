@@ -536,7 +536,7 @@ def run_ingest(
     job: str = "ingest",
 ) -> IngestRunResult:
     """Run ingestion for the selected sources (all enabled sources by default)."""
-    registry = registry or SourceRegistry.from_file(settings.sources_file)
+    registry = registry or SourceRegistry.from_settings(settings)
     sources, skipped = select_sources(
         registry, source_ids, schedule=schedule, include_disabled=include_disabled
     )

@@ -25,7 +25,7 @@ from typing import Any
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, selectinload
 
-from haidr_tix.config.loader import ConfigError, load_yaml
+from haidr_tix.config.loader import ConfigError
 from haidr_tix.config.settings import Settings, get_settings
 from haidr_tix.domain import ExportRecord, IngestStats, SourceAssertion, SourceObject
 from haidr_tix.governance.eligibility import to_export_record
@@ -34,21 +34,23 @@ from haidr_tix.registry.db import create_all, engine_from_settings, make_session
 from haidr_tix.registry.lock import writer_lock
 from haidr_tix.registry.models import Indicator, IndicatorVersion
 from haidr_tix.registry.service import RegistryService
-from haidr_tix.sources.models import SourceDefinition, SourcesFile
+from haidr_tix.sources.models import SourceDefinition
 
 MAX_PAGE = 10_000
 
 
 def load_source_definitions(settings: Settings) -> dict[str, SourceDefinition]:
-    """Source definitions from ``settings.sources_file`` (empty if the file is absent)."""
+    """Source definitions from ``settings.sources_file`` plus its ``sources.d/`` drop-ins
+    (empty if the main file is absent)."""
+    from haidr_tix.sources.registry import load_sources_for_settings
+
     path = settings.sources_file
     if not path.exists():
         return {}
-    raw = load_yaml(path)
     try:
-        parsed = SourcesFile.model_validate(raw)
+        parsed = load_sources_for_settings(settings)
     except ValueError as exc:
-        raise ConfigError(f"invalid sources file {path}: {exc}") from exc
+        raise ConfigError(f"invalid sources configuration {path}: {exc}") from exc
     return {s.id: s for s in parsed.sources}
 
 

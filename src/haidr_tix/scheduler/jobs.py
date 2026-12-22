@@ -52,6 +52,7 @@ class JobDeps:
     service_factory: ServiceFactory = default_service_factory
     policy: Any = None
     engine: Any = None
+    transport_factory: Callable[[Settings], Any] | None = None  # TAXII transport (tests inject a fake)
 
 
 @dataclass
@@ -125,11 +126,138 @@ def _expire_job(settings: Settings, deps: JobDeps) -> JobOutcome:
             engine.dispose()
 
 
+def _policy(settings: Settings, deps: JobDeps) -> Any:
+    if deps.policy is not None:
+        return deps.policy
+    from haidr_tix.governance.policy import load_policy
+
+    return load_policy(settings)
+
+
+def _publish_job(settings: Settings, deps: JobDeps) -> JobOutcome:
+    """Auto-approve eligible intelligence, then publish the configured collections to TAXII.
+
+    Publication is idempotent: versions the server already confirmed are skipped,
+    so running this often costs little. Without a TAXII target it only approves.
+    """
+    from haidr_tix.governance.auto_approve import run_auto_approval
+    from haidr_tix.governance.collections import load_collections
+    from haidr_tix.publishing.stix import PublicationIntegrityError
+    from haidr_tix.taxii.transport import TaxiiError, transport_from_settings
+    from haidr_tix.taxii.workflow import PublicationRefused, publish_collection
+
+    policy = _policy(settings, deps)
+    registry = deps.registry or SourceRegistry.from_settings(settings)
+    sources = registry.as_mapping()
+    engine = deps.engine or engine_from_settings(settings)
+    details: dict[str, Any] = {}
+    failures: list[str] = []
+    try:
+        ensure_schema(engine, settings)
+        factory = make_session_factory(engine)
+        try:
+            with writer_lock(engine, settings.lock_file):
+                with session_scope(factory) as session:
+                    svc = deps.service_factory(session, policy, "job:publish")
+                    report = run_auto_approval(svc, policy=policy, sources=sources)
+                details["auto_approve"] = report.to_dict()
+                if report.capped:
+                    failures.append("auto-approval flood guard")
+
+                if not settings.publish_collections:
+                    details["publish"] = "disabled (publish_collections is empty)"
+                elif not settings.taxii_api_root_url:
+                    details["publish"] = "skipped: no TAXII target configured (HAIDR_TIX_TAXII_API_ROOT_URL)"
+                else:
+                    factory_fn = deps.transport_factory or transport_from_settings
+                    transport = factory_fn(settings)
+                    definitions = dict(load_collections(settings))
+                    published: dict[str, Any] = {}
+                    for name in settings.publish_collections:
+                        if name not in definitions:
+                            published[name] = {"error": "unknown collection"}
+                            failures.append(name)
+                            continue
+                        with session_scope(factory) as session:
+                            try:
+                                outcome = publish_collection(
+                                    session,
+                                    name=name,
+                                    definition=definitions[name],
+                                    policy=policy,
+                                    sources=sources,
+                                    transport=transport,
+                                    target=settings.taxii_target,
+                                    actor="job:publish",
+                                )
+                            except (PublicationRefused, PublicationIntegrityError, TaxiiError) as exc:
+                                published[name] = {"error": str(exc)[:300]}
+                                failures.append(name)
+                                continue
+                        r = outcome.result
+                        published[name] = {
+                            "outcome": r.outcome,
+                            "total": r.total,
+                            "published": r.published,
+                            "skipped": r.skipped,
+                            "failed": r.failed,
+                        }
+                        if r.outcome in ("failed", "partial", "pending"):
+                            failures.append(name)
+                    details["publish"] = published
+        except LockHeld as exc:
+            return JobOutcome("skipped", details, str(exc))
+    finally:
+        if deps.engine is None:
+            engine.dispose()
+    if failures:
+        return JobOutcome("failed", details, f"failed: {', '.join(failures)}")
+    return JobOutcome("success", details)
+
+
+def _rescore_job(settings: Settings, deps: JobDeps) -> JobOutcome:
+    """Re-score every indicator (recency decay, policy and exclusion changes)."""
+    policy = _policy(settings, deps)
+    engine = deps.engine or engine_from_settings(settings)
+    try:
+        ensure_schema(engine, settings)
+        factory = make_session_factory(engine)
+        try:
+            with writer_lock(engine, settings.lock_file), session_scope(factory) as session:
+                svc = deps.service_factory(session, policy, "job:rescore")
+                changed = int(svc.rescore_all())
+        except LockHeld as exc:
+            return JobOutcome("skipped", {}, str(exc))
+        return JobOutcome("success", {"rescored": changed})
+    finally:
+        if deps.engine is None:
+            engine.dispose()
+
+
+def _audit_verify_job(settings: Settings, deps: JobDeps) -> JobOutcome:
+    """Verify the hash chain of the audit log (read-only)."""
+    from haidr_tix.governance.audit import verify_chain
+
+    engine = deps.engine or engine_from_settings(settings)
+    try:
+        ensure_schema(engine, settings)
+        factory = make_session_factory(engine)
+        with session_scope(factory) as session:
+            ok, first_bad, checked = verify_chain(session)
+        details = {"entries_checked": checked, "first_bad_id": first_bad}
+        if not ok:
+            return JobOutcome("failed", details, f"audit chain broken at entry {first_bad}")
+        return JobOutcome("success", details)
+    finally:
+        if deps.engine is None:
+            engine.dispose()
+
+
 def check_sources(
     settings: Settings, deps: JobDeps, source_ids: list[str] | None = None
 ) -> list[SourceHealth]:
     """Probe each source's reachability (read-only; never touches the registry)."""
-    registry = deps.registry or SourceRegistry.from_file(settings.sources_file)
+    registry = deps.registry or SourceRegistry.from_settings(settings)
     sources = [registry.get(s) for s in source_ids] if source_ids else registry.enabled()
     out: list[SourceHealth] = []
     for src in sources:
@@ -168,7 +296,22 @@ def _count(items: Any) -> dict[str, int]:
 JOBS: dict[str, JobSpec] = {
     "indicators": JobSpec("indicators", "Ingest indicator sources", 4 * 3600, _ingest_job("indicators")),
     "rules": JobSpec("rules", "Ingest / monitor detection-rule sources", 24 * 3600, _ingest_job("rules")),
+    # Order matters: due jobs run in this order, so a fresh deployment ingests,
+    # approves and publishes in its first pass.
+    "publish": JobSpec(
+        "publish", "Auto-approve eligible intelligence and publish collections to TAXII", 3600, _publish_job
+    ),
     "expire": JobSpec("expire", "Expire indicators past valid_until", 4 * 3600, _expire_job),
+    "rescore": JobSpec(
+        "rescore", "Re-score indicators (recency decay, policy changes)", 24 * 3600, _rescore_job
+    ),
+    "audit-verify": JobSpec(
+        "audit-verify",
+        "Verify the audit log hash chain (read-only)",
+        24 * 3600,
+        _audit_verify_job,
+        writes=False,
+    ),
     "health": JobSpec("health", "Probe source reachability (read-only)", 0, _health_job, writes=False),
 }
 
@@ -183,16 +326,18 @@ def get_job(name: str) -> JobSpec:
 def interval_for(job: JobSpec, environ: Mapping[str, str] | None = None) -> int:
     """Effective interval in seconds, honouring ``HAIDR_TIX_SCHEDULE_<JOB>_SECONDS``."""
     env = os.environ if environ is None else environ
-    raw = env.get(ENV_TEMPLATE.format(job=job.name.upper()))
+    raw = env.get(ENV_TEMPLATE.format(job=job.name.upper().replace("-", "_")))
     if raw is None or raw.strip() == "":
         return job.default_interval_seconds
     try:
         value = int(raw)
     except ValueError as exc:
         raise ConfigError(
-            f"{ENV_TEMPLATE.format(job=job.name.upper())} must be an integer, got {raw!r}"
+            f"{ENV_TEMPLATE.format(job=job.name.upper().replace('-', '_'))} must be an integer, got {raw!r}"
         ) from exc
     minimum = 0 if job.name == "health" else MIN_INTERVAL_SECONDS
     if value < minimum:
-        raise ConfigError(f"{ENV_TEMPLATE.format(job=job.name.upper())} must be >= {minimum}, got {value}")
+        raise ConfigError(
+            f"{ENV_TEMPLATE.format(job=job.name.upper().replace('-', '_'))} must be >= {minimum}, got {value}"
+        )
     return value

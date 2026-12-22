@@ -1,0 +1,64 @@
+# Example drop-in feed definitions for HAIDR-TIX.
+#
+# Copy this file to a name ending in .yaml (for example my-feeds.yaml) and edit it.
+# Files ending in .example are not loaded. Hosts below are placeholders
+# (example.org / example.com): replace them with your provider's.
+#
+# Never put secrets here. Authentication names environment variables; set their
+# values in your environment or secret manager.
+version: 1
+sources:
+  # A TAXII 2.1 collection, for example from an ISAC or a commercial provider.
+  - id: example-isac-taxii
+    name: Example ISAC agentic-threat collection (TAXII 2.1)
+    owner: Example ISAC
+    adapter: taxii21
+    mode: ingest
+    enabled: false              # enable after `haidr-tix source check --id example-isac-taxii`
+    scope: public               # use private:<name> for intelligence you may not redistribute
+    url: https://taxii.example.org/api1/collections/00000000-0000-4000-8000-000000000000/
+    format: taxii2.1-envelope
+    schedule: indicators
+    auth:
+      type: basic
+      username_env: EXAMPLE_ISAC_TAXII_USER
+      password_env: EXAMPLE_ISAC_TAXII_PASSWORD
+    allowed_hosts: [taxii.example.org]
+    license:
+      spdx: LicenseRef-Example-ISAC-Terms
+      redistribution: prohibited     # members-only data: keep it in a private scope
+      terms_url: https://www.example.org/membership-terms
+      reviewed: false
+    tlp: amber
+    reliability: B
+    reliability_rationale: Established sharing community with analyst-reviewed submissions.
+    options:
+      per_request: 500          # objects per TAXII page
+      # added_after: "2026-01-01T00:00:00Z"   # optional initial checkpoint
+
+  # A STIX 2.1 bundle published at a fixed HTTPS URL.
+  - id: example-stix-bundle
+    name: Example vendor agentic-attack STIX bundle
+    owner: Example Security Ltd
+    adapter: stix_bundle
+    mode: ingest
+    enabled: false
+    scope: public
+    url: https://intel.example.com/feeds/agentic-attacks.stix.json
+    homepage: https://intel.example.com/feeds
+    format: stix2.1-bundle
+    schedule: indicators
+    auth:
+      type: header
+      header_name: X-Api-Key
+      token_env: EXAMPLE_VENDOR_API_KEY
+    allowed_hosts: [intel.example.com]
+    license:
+      spdx: CC-BY-4.0
+      redistribution: attribution_required
+      attribution: Example Security Ltd agentic-attack feed, CC BY 4.0.
+      terms_url: https://intel.example.com/feeds/license
+      reviewed: false           # set reviewed, reviewed_by and reviewed_at after review
+    tlp: clear
+    reliability: C
+    frameworks: [artex, cyberstrikeai]

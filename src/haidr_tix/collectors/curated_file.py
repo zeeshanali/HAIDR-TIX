@@ -23,11 +23,19 @@ class CuratedFileAdapter:
         name = ctx.option("file")
         if not name:
             raise AdapterError(f"source {ctx.source.id}: options.file is required", kind="misconfigured")
-        base = ctx.settings.resolved_curated_dir.resolve()
-        path = (base / str(name)).resolve()
-        if base not in path.parents:
-            raise AdapterError(f"curated file {name!r} escapes {base}", kind="misconfigured")
-        return path
+        # The operator's curated directory wins; transcriptions shipped with the
+        # configuration (``<sources file dir>/curated``) are the read-only fallback.
+        bases = [
+            ctx.settings.resolved_curated_dir.resolve(),
+            (Path(ctx.settings.sources_file).parent / "curated").resolve(),
+        ]
+        candidates: list[Path] = []
+        for base in bases:
+            path = (base / str(name)).resolve()
+            if base not in path.parents:
+                raise AdapterError(f"curated file {name!r} escapes {base}", kind="misconfigured")
+            candidates.append(path)
+        return next((c for c in candidates if c.is_file()), candidates[0])
 
     def check(self, ctx: FetchContext) -> SourceHealth:
         try:

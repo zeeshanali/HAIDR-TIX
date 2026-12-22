@@ -37,9 +37,15 @@ def test_default_intervals_match_the_architecture() -> None:
     assert {n: j.default_interval_seconds for n, j in JOBS.items()} == {
         "indicators": 4 * 3600,
         "rules": 24 * 3600,
+        "publish": 3600,
         "expire": 4 * 3600,
+        "rescore": 24 * 3600,
+        "audit-verify": 24 * 3600,
         "health": 0,
     }
+    # Due jobs run in declaration order: a fresh deployment ingests, then approves and publishes.
+    names = list(JOBS)
+    assert names.index("indicators") < names.index("rules") < names.index("publish")
     with pytest.raises(ConfigError, match="unknown job"):
         get_job("reboot")
 

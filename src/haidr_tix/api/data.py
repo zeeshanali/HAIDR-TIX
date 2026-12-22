@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import Engine, Select, and_, func, inspect, or_, select, text
 from sqlalchemy.orm import Session
 
-from haidr_tix.config.loader import ConfigError, load_yaml
+from haidr_tix.config.loader import ConfigError
 from haidr_tix.config.settings import Settings
 from haidr_tix.domain import TLP, ApprovalStatus, IndicatorStatus, Redistribution
 from haidr_tix.registry.models import (
@@ -36,7 +36,7 @@ from haidr_tix.registry.models import (
     Review,
     Source,
 )
-from haidr_tix.sources.models import SourceDefinition, SourcesFile
+from haidr_tix.sources.models import SourceDefinition
 
 log = logging.getLogger(__name__)
 
@@ -58,8 +58,10 @@ def load_source_definitions(settings: Settings) -> dict[str, SourceDefinition]:
     path = settings.sources_file
     if not path.exists():
         return {}
+    from haidr_tix.sources.registry import load_sources_for_settings
+
     try:
-        parsed = SourcesFile.model_validate(load_yaml(path))
+        parsed = load_sources_for_settings(settings)
     except (ConfigError, ValueError) as exc:
         log.warning("cannot load sources file", extra={"path": str(path), "error": str(exc)[:300]})
         return {}

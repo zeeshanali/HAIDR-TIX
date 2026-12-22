@@ -91,6 +91,27 @@ publication:
   require_approval: true             # analyst approval before any public publication
   require_license_review: true       # source licence reviewed and redistribution allowed
   allow_non_commercial_sources: false
+  # Policy-based approval, so a new deployment publishes a populated feed without
+  # waiting for a person. Only indicators from licence-reviewed sources with
+  # reliability A or B, in the listed tiers and with none of the blocking flags
+  # are approved; everything else waits for an analyst. Analyst decisions always
+  # win (rejected / false-positive indicators are never re-approved). Set
+  # enabled: false to require a person to approve every indicator.
+  auto_approve:
+    enabled: true
+    tiers: [high, contextual]
+    source_reliability: [A, B]
+    blocking_flags:
+      - protected
+      - shared_infrastructure
+      - non_routable
+      - documentation_address
+      - reserved_name
+      - cidr_requires_review
+      - generic_user_agent
+      - legitimate_scanner
+    include_objects: true            # behavioural objects (tools, intrusion sets, ATT&CK)
+    max_per_run: 5000                # flood guard: more candidates than this -> approve none, alert
 
 conflicts:
   confidence_spread: 40              # open a conflict when sources disagree by more

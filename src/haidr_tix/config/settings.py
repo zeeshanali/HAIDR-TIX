@@ -40,6 +40,7 @@ class Settings(BaseSettings):
 
     # configuration files; None = packaged defaults in haidr_tix/config/defaults/
     sources_file: Path = Path("config/sources.yaml")
+    sources_dir: Path | None = None  # drop-in source files; None = <dir of sources_file>/sources.d
     policy_file: Path | None = None
     collections_file: Path | None = None
     exclusions_file: Path | None = None
@@ -70,6 +71,17 @@ class Settings(BaseSettings):
     taxii_password: SecretStr | None = None
     taxii_token: SecretStr | None = None  # bearer token; takes precedence over username/password
     taxii_verify_tls: bool = True
+    # Scheduled publication (the ``publish`` job): auto-approval, then these collections
+    # are published to the TAXII target above. Set to [] to approve without publishing.
+    publish_collections: list[str] = Field(
+        default_factory=lambda: [
+            "haidr-curated-high-confidence",
+            "haidr-agentic-indicators",
+            "haidr-emerging-hunting",
+            "haidr-behavioral",
+        ]
+    )
+    taxii_target: str = "staging"  # label for publication checkpoints (matches the publish CLI default)
     taxii_allow_insecure_localhost: bool = Field(
         default=False,
         description="Allow plain HTTP only for localhost staging servers.",

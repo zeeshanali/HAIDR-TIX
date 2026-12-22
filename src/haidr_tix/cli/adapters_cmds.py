@@ -79,20 +79,21 @@ def _adapter_cls(platform: str) -> Any:
 @contextmanager
 def _collection_records(collection: str) -> Iterator[tuple[list[Any], Any]]:
     """Yield (records, session) for a configured collection, holding the writer lock for auditing."""
-    from haidr_tix.config.loader import ConfigError, load_yaml
+    from haidr_tix.config.loader import ConfigError
     from haidr_tix.config.settings import get_settings
     from haidr_tix.governance.collections import load_collections
     from haidr_tix.governance.eligibility import select_export_records
     from haidr_tix.governance.policy import load_policy
     from haidr_tix.registry.db import engine_from_settings, make_session_factory
     from haidr_tix.registry.lock import EXIT_LOCK_HELD, LockHeld, writer_lock
-    from haidr_tix.sources.models import SourcesFile
 
     settings = get_settings()
     try:
         policy = load_policy(settings)
         definitions = dict(load_collections(settings))
-        sources_file = SourcesFile.model_validate(load_yaml(settings.sources_file))
+        from haidr_tix.sources.registry import load_sources_for_settings
+
+        sources_file = load_sources_for_settings(settings)
     except (ConfigError, ValueError) as exc:
         raise _fail(f"configuration error: {exc}", 2) from exc
     if collection not in definitions:
