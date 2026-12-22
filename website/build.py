@@ -108,7 +108,12 @@ def layout(meta: dict[str, str], body: str, css_href: str) -> str:
 <meta property="og:title" content="{e(full_title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(url)}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{SITE}/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="HAIDR-TIX: threat intelligence for the age of agentic attackers">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{SITE}/og.png">
 <meta name="theme-color" content="#0b131d">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">

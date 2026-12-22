@@ -1,20 +1,51 @@
-# HAIDR-TIX — HAIDR Threat Intelligence Exchange
+<h1 align="center">
+  <a href="https://tix.haidr.net">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png">
+      <img src="docs/assets/logo-light.png" alt="HAIDR TIX" width="440">
+    </picture>
+  </a>
+</h1>
 
-[![CI](https://github.com/zeeshanali/HAIDR-TIX/actions/workflows/ci.yml/badge.svg)](https://github.com/zeeshanali/HAIDR-TIX/actions/workflows/ci.yml)
-[![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
-![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)
-![STIX 2.1 / TAXII 2.1](https://img.shields.io/badge/STIX%202.1-TAXII%202.1-informational.svg)
-![Status: release candidate](https://img.shields.io/badge/status-v0.1.0%20release%20candidate-orange.svg)
-[![Website: tix.haidr.net](https://img.shields.io/badge/website-tix.haidr.net-informational.svg)](https://tix.haidr.net)
+<h3 align="center">Threat intelligence for the age of agentic attackers</h3>
 
-**Website: <https://tix.haidr.net>**
+<p align="center">
+  <b>HAIDR Threat Intelligence Exchange</b><br>
+  Open source · Defensive · Microsoft Sentinel first
+</p>
 
-**Open-source, defensive threat intelligence for AI-assisted offensive frameworks**:
-ARTEX, CyberStrikeAI, Cairn, PentAGI, HexStrike, Strix and the agentic tools that follow
-them. HAIDR-TIX collects intelligence from approved sources, validates and governs it,
-and distributes it as **STIX 2.1 over TAXII 2.1**, **version-controlled detection
-rules** and **reviewable platform packages**. **Microsoft Sentinel** is the primary
-consumer, and every major SIEM, firewall and WAF can use the output.
+<p align="center">
+  <a href="https://github.com/zeeshanali/HAIDR-TIX/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/zeeshanali/HAIDR-TIX/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="Licence: Apache-2.0" src="https://img.shields.io/badge/licence-Apache--2.0-blue.svg"></a>
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue.svg">
+  <img alt="STIX 2.1 / TAXII 2.1" src="https://img.shields.io/badge/STIX%202.1-TAXII%202.1-informational.svg">
+  <img alt="Status: v0.1.0 release candidate" src="https://img.shields.io/badge/status-v0.1.0%20release%20candidate-orange.svg">
+  <a href="https://tix.haidr.net"><img alt="Website: tix.haidr.net" src="https://img.shields.io/badge/website-tix.haidr.net-5cb0ef.svg"></a>
+</p>
+
+<p align="center">
+  <a href="https://tix.haidr.net"><b>Website</b></a> ·
+  <a href="QUICKSTART.md"><b>Quick start</b></a> ·
+  <a href="docs/DEPLOYMENT.md"><b>Deploy</b></a> ·
+  <a href="docs/integrations/SENTINEL.md"><b>Sentinel</b></a> ·
+  <a href="docs/sources/ADDING_FEEDS.md"><b>Add a feed</b></a> ·
+  <a href="ROADMAP.md"><b>Roadmap</b></a>
+</p>
+
+---
+
+HAIDR-TIX collects, validates and governs intelligence about **AI-assisted offensive
+frameworks** (ARTEX, CyberStrikeAI, Cairn, PentAGI, HexStrike, Strix and the agentic tools
+that follow them), then delivers it where defenders work: as **STIX 2.1 over TAXII 2.1**,
+as **version-controlled detection rules**, and as **reviewable packages** for firewalls,
+WAFs and SIEMs. **Microsoft Sentinel** is the primary consumer, and any TAXII 2.1 client
+can subscribe.
+
+**Deploy it in your own cloud and the feed fills itself.** HAIDR-TIX ships with reviewed
+public sources already enabled. Its scheduler fetches them, scores and governs every
+indicator, and publishes the approved intelligence to your TAXII server every hour.
+Adding another feed takes one YAML file or one command.
 
 HAIDR-TIX is part of the **HAIDR (Harnessing AI for Defense & Red Teaming) ecosystem**:
 <https://haidr.net>. It is released as an independent component for the security
@@ -22,12 +53,10 @@ community. Use it as a Python library or deploy it on its own: on-premises, or o
 cloud.
 
 > **Status: v0.1.0 release candidate (experimental).** The pipeline, registry, STIX/TAXII
-> publication and adapters are covered by automated tests. Cloud templates and Sentinel
-> analytics rules have **not** yet been validated in live tenants: see
-> [COMPATIBILITY.md](COMPATIBILITY.md) and [ROADMAP.md](ROADMAP.md) for the exact test
-> status of each part.
-
----
+> publication and adapters are covered by automated tests. The cloud templates are
+> validated in CI. They and the Sentinel analytics rules have **not** yet been tested in
+> live tenants: see [COMPATIBILITY.md](COMPATIBILITY.md) and [ROADMAP.md](ROADMAP.md) for
+> the exact test status of each part.
 
 ## Why
 
@@ -74,6 +103,46 @@ There are three independent distribution channels, and indicators are never mixe
 detection rules. Most firewalls cannot consume TAXII, so they receive platform-specific
 files for human review instead. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## What's in the feed
+
+A fresh install collects from these public sources. Each one's licence has been reviewed
+and its attribution travels with the data:
+
+| Source | Contributes |
+|---|---|
+| [ThreatDefence Agentic Attack Detections](https://github.com/ThreatDefence/agentic-attack-detections) (MIT) | STIX 2.1 indicators, tools, intrusion sets and relationships for agentic attack frameworks, plus its detection-rule repository |
+| Microsoft Threat Intelligence reporting on ARTEX and CyberStrikeAI | An attributed transcription of published markers (such as framework user agents), and change monitoring of the source articles |
+| [Microsoft Sentinel content repository](https://github.com/Azure/Azure-Sentinel) (MIT) | Monitoring of related hunting and analytics content |
+| PentAGI, HexStrike AI and Strix releases | Release monitoring, so that new framework versions raise review leads |
+
+Approved intelligence is published to four TAXII 2.1 collections: **curated
+high-confidence**, **agentic indicators**, **emerging hunting** and **behavioral**.
+
+Approval follows the governance policy in
+[`policy.yaml`](src/haidr_tix/config/defaults/policy.yaml):
+- **Approved automatically:** indicators from reliable sources with reviewed licences,
+  scored high or contextual, with no protected-infrastructure flags.
+- **Left for an analyst:** quarantined, protected or ambiguous indicators.
+- **Analyst decisions always win.**
+
+In our end-to-end test, the first publication from a fresh install delivered 938, 221,
+316 and 121 objects to those collections. A second run published nothing new, because
+publishing is idempotent.
+
+**Add your own feeds** (an ISAC's TAXII server, a vendor's STIX bundle, a CSV list, a
+GitHub release) without touching the shipped configuration. Drop a file into
+`config/sources.d/`, or run:
+
+```bash
+haidr-tix source add --id isac-agentic --adapter taxii21 \
+  --url https://taxii.example.org/api1/collections/<collection-id>/ \
+  --auth-username-env ISAC_TAXII_USER --auth-password-env ISAC_TAXII_PASSWORD \
+  --reliability B --tlp amber --scope private:isac
+```
+
+Credentials are always referenced by environment-variable name, never stored in files.
+See [docs/sources/ADDING_FEEDS.md](docs/sources/ADDING_FEEDS.md).
+
 ## Features
 
 | Area | What you get |
@@ -88,18 +157,25 @@ files for human review instead. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start
 
+Run the full stack (PostgreSQL, API, scheduler worker, OpenTAXII and Caddy) with Docker:
+
 ```bash
 git clone https://github.com/zeeshanali/HAIDR-TIX.git && cd HAIDR-TIX
-python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
-scripts/demo.sh          # safe demo with synthetic fixtures; publishes nothing publicly
+scripts/init-env.sh      # writes .env: a unique random secret for every CHANGE-ME, mode 0600
+docker compose up -d --build
 ```
 
-Or run the full local stack (PostgreSQL, API, worker, OpenTAXII, Caddy):
+The worker starts fetching the enabled sources and publishing to the local TAXII server
+straight away. For production, pass your public host name (`scripts/init-env.sh --site
+tix.example.org`) and follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Azure, AWS,
+Google Cloud, Oracle Cloud, Kubernetes or a single Linux host.
+
+Or try it as a Python package with synthetic fixtures. This publishes nothing:
 
 ```bash
-cp .env.example .env     # set every CHANGE-ME
-docker compose up -d --build
+python3.12 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+scripts/demo.sh
 ```
 
 Full instructions: [INSTALL.md](INSTALL.md) · 10-minute tour: [QUICKSTART.md](QUICKSTART.md)
@@ -132,6 +208,7 @@ The complete guide, including KQL and entity mapping, is in
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Options A–G (Compose, Linux, Azure, AWS, Google Cloud, Kubernetes, Oracle Cloud) and their test status |
 | [docs/cloud/](docs/cloud/) | Step-by-step guides: [Azure](docs/cloud/AZURE.md) · [AWS](docs/cloud/AWS.md) · [Google Cloud](docs/cloud/GCP.md) · [Oracle Cloud](docs/cloud/ORACLE.md) · [Kubernetes](docs/cloud/KUBERNETES.md) · [Self-hosted Linux / VPS](docs/cloud/SELF_HOSTED.md) |
 | [docs/integrations/](docs/integrations/) | Sentinel, TAXII and per-platform guides |
+| [docs/sources/ADDING_FEEDS.md](docs/sources/ADDING_FEEDS.md) | Adding your own TAXII, STIX, CSV, GitHub or vendor feeds |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | Platform compatibility matrix with test status |
 | [docs/SOURCE_GOVERNANCE.md](docs/SOURCE_GOVERNANCE.md) | Source vetting, licensing, TLP, confidence and review policy |
 | [THREAT_MODEL.md](THREAT_MODEL.md) | Threats to the exchange itself and their mitigations |
