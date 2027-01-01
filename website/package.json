@@ -11,7 +11,7 @@
     "deploy": "python3 build.py --check && wrangler deploy"
   },
   "devDependencies": {
-    "wrangler": "^4.118.0"
+    "wrangler": "^4.177.0"
   },
   "engines": {
     "node": ">=20"
